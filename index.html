@@ -251,8 +251,13 @@ const beforeSel=(id,v)=>`<select id="${id}">${BEFORE.map(([m,l])=>`<option value
 const alertAt=(when,before)=>{if(!when)return'';const d=new Date(when);if(isNaN(d))return'';d.setMinutes(d.getMinutes()-(+before||0));return key(d)+'T'+pad(d.getHours())+':'+pad(d.getMinutes())};
 const PAGE=location.href.split('#')[0];
 const SHORTCUT='تذكير مهامي';
+function iosDate(w){
+  if(!w)return'';const d=new Date(w);if(isNaN(d))return'';
+  const M=['January','February','March','April','May','June','July','August','September','October','November','December'];
+  const h=d.getHours();return M[d.getMonth()]+' '+d.getDate()+', '+d.getFullYear()+' at '+(((h+11)%12)+1)+':'+pad(d.getMinutes())+' '+(h<12?'AM':'PM');
+}
 function shortcutUrl(title,when){
-  return 'shortcuts://run-shortcut?name='+encodeURIComponent(SHORTCUT)+'&input=text&text='+encodeURIComponent(title+'\n'+(when?when.replace('T',' '):''));
+  return 'shortcuts://run-shortcut?name='+encodeURIComponent(SHORTCUT)+'&input=text&text='+encodeURIComponent(title+'\n'+iosDate(when));
 }
 function taskIcs(title,when,before,id){
   const d=new Date(when),z=x=>x.getFullYear()+pad(x.getMonth()+1)+pad(x.getDate())+'T'+pad(x.getHours())+pad(x.getMinutes())+'00';
