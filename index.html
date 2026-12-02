@@ -460,7 +460,11 @@ function viewIphone(){
     <li><span class="code">Get Dates from Input</span> : on the Last Item</li>
     <li><span class="code">Add New Reminder</span> : title = First Item, Show More, Alert = Dates</li>
    </ol>
-   <a class="btn wide" href="${esc(shortcutUrl('تجربة من موقع مهامي',alertAt(defaultWhen({}),0)))}">جرّب الآن</a>
+   ${(()=>{const w=alertAt(defaultWhen({}),0),t1=iosDate(w),fixed='December 24, 2026 at 10:00 AM';
+     return `<p class="hint" dir="ltr" style="text-align:left">version 4<br>line 1: [تجربة من موقع مهامي]<br>line 2: [${esc(t1)}]</p>
+     <a class="btn wide" href="${esc(shortcutUrl('تجربة من موقع مهامي',w))}">جرّب الآن (١)</a>
+     <a class="btn sec wide" href="shortcuts://run-shortcut?name=${encodeURIComponent(SHORTCUT)}&input=text&text=${encodeURIComponent('Test two\n'+fixed)}">جرّب الآن (٢): موعد ثابت</a>
+     <p class="hint" dir="ltr" style="text-align:left">test 2 line 2: [${fixed}]</p>`})()}
    <p class="hint">إذا ظهر في Reminders تذكير باسم «تجربة من موقع مهامي» فالربط شغال، احذفه.</p></div>
   <div class="card"><b>بديل بدون اختصارات: التقويم</b>
    <p class="hint">من نفس النافذة اختر "أو أضف إلى التقويم"، أو ارفع كل مهامك مرة وحدة:</p>
