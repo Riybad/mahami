@@ -250,6 +250,10 @@ const BEFORE=[[0,'عند الموعد'],[5,'قبل ٥ دقائق'],[10,'قبل �
 const beforeSel=(id,v)=>`<select id="${id}">${BEFORE.map(([m,l])=>`<option value="${m}"${+v===m?' selected':''}>${l}</option>`).join('')}</select>`;
 const alertAt=(when,before)=>{if(!when)return'';const d=new Date(when);if(isNaN(d))return'';d.setMinutes(d.getMinutes()-(+before||0));return key(d)+'T'+pad(d.getHours())+':'+pad(d.getMinutes())};
 const PAGE=location.href.split('#')[0];
+const SHORTCUT='تذكير مهامي';
+function shortcutUrl(title,when){
+  return 'shortcuts://run-shortcut?name='+encodeURIComponent(SHORTCUT)+'&input=text&text='+encodeURIComponent(title+'\n'+(when?when.replace('T',' '):''));
+}
 function taskIcs(title,when,before,id){
   const d=new Date(when),z=x=>x.getFullYear()+pad(x.getMonth()+1)+pad(x.getDate())+'T'+pad(x.getHours())+pad(x.getMinutes())+'00';
   const e=new Date(d.getTime()+15*60000),now=new Date().toISOString().replace(/[-:]/g,'').slice(0,15)+'Z';
@@ -440,12 +444,21 @@ function viewMe(){
 
 function viewIphone(){
   return `<h2>تنبيهات الآيفون</h2>
-  <div class="card"><b>تنبيه لمهمة</b>
-   <ol class="steps"><li>اضغط على المهمة</li><li>اضغط <b>أرسل إلى تنبيهات الآيفون</b></li><li>اختر الموعد، ثم <b>أضف إلى التقويم</b></li><li>افتح الملف اللي ينزل واضغط <b>إضافة</b></li></ol>
-   <p class="hint">ينبهك التقويم في وقته. بعد ما تخلص المهمة علّمها منجزة هنا في الموقع.</p></div>
-  <div class="card"><b>كل مهامك دفعة وحدة</b>
-   <p class="hint">يضيف كل المهام القادمة اللي لها تاريخ ووقت إلى التقويم بتنبيهاتها، بضغطة وحدة.</p>
-   <button class="btn wide" id="bulk">أضف كل المهام إلى التقويم</button>
+  <div class="card"><b>أرسل المهمة إلى التذكيرات</b>
+   <p class="hint">اختصار واحد تسويه مرة، بعدها تضغط على المهمة ثم "أرسل إلى تنبيهات الآيفون" ثم "أرسل إلى التذكيرات".</p>
+   <p class="hint">في تطبيق Shortcuts اضغط + وسمّه بالضبط: <span class="code">${SHORTCUT}</span> ثم أضف هذي الإجراءات بالترتيب:</p>
+   <ol class="steps" dir="ltr" style="text-align:left">
+    <li><span class="code">Split Text</span> : Shortcut Input, by New Lines</li>
+    <li><span class="code">Get Item from List</span> : First Item</li>
+    <li><span class="code">Get Item from List</span> : Last Item</li>
+    <li><span class="code">Get Dates from Input</span> : on the Last Item</li>
+    <li><span class="code">Add New Reminder</span> : title = First Item, Show More, Alert = Dates</li>
+   </ol>
+   <a class="btn wide" href="${esc(shortcutUrl('تجربة من موقع مهامي',alertAt(defaultWhen({}),0)))}">جرّب الآن</a>
+   <p class="hint">إذا ظهر في Reminders تذكير باسم «تجربة من موقع مهامي» فالربط شغال، احذفه.</p></div>
+  <div class="card"><b>بديل بدون اختصارات: التقويم</b>
+   <p class="hint">من نفس النافذة اختر "أو أضف إلى التقويم"، أو ارفع كل مهامك مرة وحدة:</p>
+   <button class="btn sec wide" id="bulk">أضف كل المهام إلى التقويم</button>
    <p class="hint" id="bulkmsg"></p></div>
   <div class="card"><b>العادات اليومية: تنبيه يتكرر</b>
    <p class="hint">ضع وقتًا لكل عادة من صفحة العادات، ثم نزّل الملف وافتحه واضغط "إضافة الكل".</p>
@@ -499,11 +512,14 @@ function openRemind(id){
    <label for="r-when">الموعد</label><input id="r-when" type="datetime-local" value="${esc(when)}">
    <label for="r-before">ذكّرني</label>${beforeSel('r-before',before)}
    <p class="hint" id="r-txt" style="margin-top:10px">${esc(whenTxt(when))}</p>
-   <button class="btn wide" id="r-go">أضف إلى التقويم</button>
-   <p class="hint" id="r-msg">بعد الضغط يظهر لك الملف، اضغط عليه ثم <b>إضافة</b>.</p>
+   <a class="btn wide" id="r-sc" href="${esc(shortcutUrl(it.title,alertAt(when,before)))}">أرسل إلى التذكيرات</a>
+   <p class="hint">يحتاج اختصار "${SHORTCUT}" مرة وحدة. <a href="#iphone" id="r-how">طريقته</a></p>
+   <button class="btn sec wide" id="r-go">أو أضف إلى التقويم</button>
+   <p class="hint" id="r-msg"></p>
    <button class="btn sec wide" id="r-x">إغلاق</button>`);
-  root.oninput=root.onchange=()=>{when=$('#r-when').value;before=+$('#r-before').value;$('#r-txt').textContent=whenTxt(when)};
-  root.onclick=e=>{const t=e.target;if(t.id==='sbg'||t.id==='r-x'){closeSheet();return}
+  root.oninput=root.onchange=()=>{when=$('#r-when').value;before=+$('#r-before').value;$('#r-txt').textContent=whenTxt(when);$('#r-sc').href=shortcutUrl(it.title,alertAt(when,before))};
+  root.onclick=e=>{const t=e.target;if(t.id==='sbg'||t.id==='r-x'||t.id==='r-how'){closeSheet();return}
+    if(t.id==='r-sc'){const o={...S.items[id],sent:true,before};if(it.kind==='task'&&when){o.date=when.slice(0,10);o.time=when.slice(11,16)}api.items.set(id,o);return}
     if(t.id==='r-go'){if(!when){$('#r-msg').textContent='اختر الموعد أولًا.';return}
       downloadText('task.ics',taskIcs(it.title,when,before,id),'text/calendar');
       const o={...S.items[id],sent:true,before};if(it.kind==='task'){o.date=when.slice(0,10);o.time=when.slice(11,16)}api.items.set(id,o);
