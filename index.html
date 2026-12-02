@@ -522,9 +522,9 @@ function openRemind(id){
    <label for="r-when">الموعد</label><input id="r-when" type="datetime-local" value="${esc(when)}">
    <label for="r-before">ذكّرني</label>${beforeSel('r-before',before)}
    <p class="hint" id="r-txt" style="margin-top:10px">${esc(whenTxt(when))}</p>
-   <a class="btn wide" id="r-sc" href="${esc(shortcutUrl(it.title,alertAt(when,before)))}">أرسل إلى التذكيرات</a>
+   <a class="btn sec wide" id="r-sc" href="${esc(shortcutUrl(it.title,alertAt(when,before)))}">أرسل إلى التذكيرات (بالاختصار، تجريبي)</a>
    <p class="hint">يحتاج اختصار "${SHORTCUT}" مرة وحدة. <a href="#iphone" id="r-how">طريقته</a></p>
-   <button class="btn sec wide" id="r-go">أو أضف إلى التقويم</button>
+   <button class="btn wide" id="r-go">أضف إلى التقويم (الأضمن)</button>
    <p class="hint" id="r-msg"></p>
    <button class="btn sec wide" id="r-x">إغلاق</button>`);
   root.oninput=root.onchange=()=>{when=$('#r-when').value;before=+$('#r-before').value;$('#r-txt').textContent=whenTxt(when);$('#r-sc').href=shortcutUrl(it.title,alertAt(when,before))};
