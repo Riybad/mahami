@@ -260,6 +260,11 @@ function taskIcs(title,when,before,id){
 function downloadText(name,text,type){
   const u=URL.createObjectURL(new Blob([text],{type})),l=document.createElement('a');l.href=u;l.download=name;document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);
 }
+function bulkIcs(){
+  const k=tk(),L=sorted(i=>i.kind==='task'&&!i.done&&i.date&&i.date>=k&&i.time);
+  const evs=L.map(([id,it])=>{const t=taskIcs(it.title,it.date+'T'+it.time,it.before||0,id);return t.split('BEGIN:VEVENT')[1].split('END:VEVENT')[0]}).map(x=>'BEGIN:VEVENT'+x+'END:VEVENT');
+  return{n:L.length,text:['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//mahami//ar',...evs,'END:VCALENDAR'].join('\r\n')+'\r\n'};
+}
 function defaultWhen(it){
   const d=today();
   if(it.kind==='task'&&it.date)return it.date+'T'+(it.time||'09:00');
@@ -438,6 +443,10 @@ function viewIphone(){
   <div class="card"><b>تنبيه لمهمة</b>
    <ol class="steps"><li>اضغط على المهمة</li><li>اضغط <b>أرسل إلى تنبيهات الآيفون</b></li><li>اختر الموعد، ثم <b>أضف إلى التقويم</b></li><li>افتح الملف اللي ينزل واضغط <b>إضافة</b></li></ol>
    <p class="hint">ينبهك التقويم في وقته. بعد ما تخلص المهمة علّمها منجزة هنا في الموقع.</p></div>
+  <div class="card"><b>كل مهامك دفعة وحدة</b>
+   <p class="hint">يضيف كل المهام القادمة اللي لها تاريخ ووقت إلى التقويم بتنبيهاتها، بضغطة وحدة.</p>
+   <button class="btn wide" id="bulk">أضف كل المهام إلى التقويم</button>
+   <p class="hint" id="bulkmsg"></p></div>
   <div class="card"><b>العادات اليومية: تنبيه يتكرر</b>
    <p class="hint">ضع وقتًا لكل عادة من صفحة العادات، ثم نزّل الملف وافتحه واضغط "إضافة الكل".</p>
    <button class="btn wide" id="ics">نزّل ملف منبّهات العادات</button>
@@ -586,7 +595,7 @@ function showTimer(){
 /* ---------- events ---------- */
 document.addEventListener('click',e=>{
   if(!api||e.target.closest('#sheetroot')||e.target.closest('#timerroot'))return;
-  const t=e.target.closest('[data-h],[data-tk],[data-open],[data-edit],[data-new],[data-act],[data-del],[data-dn],[data-cm],[data-mm],[data-day],[data-review],#qadd,#qidleadd,#qnoteadd,#iphok,#ics,#bk-exp,#fab,#tImp,#tQuick');
+  const t=e.target.closest('[data-h],[data-tk],[data-open],[data-edit],[data-new],[data-act],[data-del],[data-dn],[data-cm],[data-mm],[data-day],[data-review],#qadd,#qidleadd,#qnoteadd,#iphok,#ics,#bulk,#bk-exp,#fab,#tImp,#tQuick');
   if(!t)return;
   const d=t.dataset;
   if(d.h)toggleHabit(d.h);
@@ -608,6 +617,8 @@ document.addEventListener('click',e=>{
   else if(t.id==='qidleadd')quick('qidle','idle');
   else if(t.id==='iphok'){lsSet('iph-ok','1');render()}
   else if(t.id==='ics')saveIcs();
+  else if(t.id==='bulk'){const{n,text}=bulkIcs(),m=$('#bulkmsg');if(!n){m.textContent='ما عندك مهام قادمة لها تاريخ ووقت. حدّد وقتًا للمهمة أولًا.';return}
+    downloadText('tasks.ics',text,'text/calendar');m.textContent='تم ('+N(n)+'). افتح الملف واضغط إضافة الكل.'}
   else if(t.id==='bk-exp')exportData();
   else if(t.id==='qnoteadd'){const v=$('#qnote').value.trim();if(v){$('#qnote').value='';api.notes.set(uid(),{text:v,at:tk()})}}
 });
