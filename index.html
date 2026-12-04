@@ -132,6 +132,10 @@ details summary{cursor:pointer;color:var(--mute);margin-top:16px;padding:8px 0}
 .cal button .dots{display:flex;gap:3px;height:7px}
 .cal button .dots i{width:6px;height:6px;border-radius:50%;background:var(--green)}
 .cal button .dots i.imp{background:var(--acc)}
+.cal button .dots i.ap{background:var(--ink,#333)}
+.calit{all:unset;cursor:pointer;display:block;width:100%;padding:4px 0}
+.apt{font-size:12px;font-weight:600;border:1px solid var(--line);border-radius:8px;padding:0 6px;margin-inline-end:6px}
+.addapt{margin-top:8px;width:100%}
 .cal button.tod{background:var(--surf)}
 .cal button.sel{border-color:var(--green)}
 .cal button.out{visibility:hidden}
@@ -163,7 +167,7 @@ nav.tabs a{font-size:14px;padding:16px 2px}
 
 </head><body>
 <header class="band"><div class="wrap">
-  <div class="hrow"><div><h1 id="hello">يومك</h1><div class="date" id="date"></div></div><div class="hbtns"><a class="iph" href="#iphone">ربط الآيفون</a><button class="fab" id="fab" aria-label="التقاط سريع">+</button></div></div>
+  <div class="hrow"><div><h1 id="hello">يومك</h1><div class="date" id="date"></div></div><div class="hbtns"><button class="fab" id="fab" aria-label="التقاط سريع">+</button></div></div>
   <div class="wird" id="wird" hidden></div>
 </div></header>
 
@@ -202,7 +206,7 @@ const hij=(d,o)=>{try{return d.toLocaleDateString('ar-SA-u-ca-islamic-umalqura-n
 const hijDay=d=>{try{return new Intl.DateTimeFormat('en-u-ca-islamic-umalqura',{day:'numeric'}).format(d)}catch(e){return''}};
 
 const S={items:{},logs:{},notes:{},reviews:{}};
-let api=null,mode='',tab='today',calMode=lsGet('calMode')||'week',calMonth=null,calSel=null;
+let api=null,mode='',tab='today',calMode=lsGet('calMode')||'month',calMonth=null,calSel=null;
 
 /* ---------- storage: this browser (localStorage) ---------- */
 const queues={};
@@ -227,8 +231,10 @@ const sched=(it,d)=>(it.days||[0,1,2,3,4,5,6]).includes(d.getDay());
 const sorted=f=>Object.entries(S.items).filter(([,it])=>f(it)).sort((a,b)=>(a[1].order??99)-(b[1].order??99));
 const daysTxt=ds=>(ds||[]).length===7?'كل يوم':(ds||[]).join()==='0,1,2,3,4'?'أيام الدوام':(ds||[]).map(x=>DAYS[x]).join('، ');
 const activeHabits=()=>sorted(i=>i.kind==='habit'&&i.active!==false);
-const quad=it=>it.imp==null||it.quick==null?0:it.imp?(it.quick?1:2):(it.quick?3:4);
-const QUADS={1:['مهم وسريع','ابدأ بها'],2:['مهم ويأخذ وقت','حدّد لها يومًا ووقتًا'],3:['سريع وغير مهم','اجمعها وخلّصها دفعة واحدة'],4:['غير مهم ويأخذ وقت','لاحقًا، أو اتركها']};
+/* Eisenhower: important x urgent. A task due today/tomorrow (or overdue) counts as urgent; old items without urg fall back to quick. */
+const isUrg=it=>{if(it.date&&it.date<=key(addDays(today(),1)))return true;return it.urg!=null?it.urg:it.quick};
+const quad=it=>it.imp==null||isUrg(it)==null?0:it.imp?(isUrg(it)?1:2):(isUrg(it)?3:4);
+const QUADS={1:['مهم وعاجل','نفّذها اليوم'],2:['مهم غير عاجل','حدّد لها يومًا ووقتًا، وهنا يصير التطوير الحقيقي'],3:['عاجل غير مهم','خلّصها بسرعة دفعة واحدة، أو اطلبها من غيرك'],4:['غير مهم وغير عاجل','اتركها، أو لاحقًا']};
 const byImp=(a,b)=>(quad(a[1])||5)-(quad(b[1])||5)||((a[1].time||'99')<(b[1].time||'99')?-1:1);
 const tasksOn=k=>sorted(i=>i.kind==='task'&&i.date===k).sort(byImp);
 function streak(id,it){
@@ -337,10 +343,12 @@ function summary(habits,tasks){
   activeHabits().filter(([,i])=>!sched(i,d)).forEach(([,i])=>not.push('لا '+i.title+' اليوم'));
   const nextImp=sorted(i=>i.kind==='task'&&!i.done&&i.imp&&i.date>k&&i.date<=key(addDays(d,7))).sort((a,b)=>a[1].date<b[1].date?-1:1)[0];
   const inbox=sorted(i=>i.kind==='inbox').length;
-  return `<div class="summ"><h3>عندك اليوم</h3><ul>${have.length?have.map(x=>`<li>${x}</li>`).join(''):'<li class="no">لا شيء مسجل لليوم</li>'}
+  const open=sorted(i=>i.kind==='task'&&!i.done&&!i.appt&&(!i.date||i.date<=key(addDays(d,7))));
+  const top=[...open.filter(([,i])=>quad(i)===1),...open.filter(([,i])=>quad(i)===2).slice(0,3)].slice(0,5);
+  return `<div class="summ"><h3>أهم أعمالك</h3><ul>${top.length?top.map(([id,i])=>`<li><button class="calit" data-open="${esc(id)}"><span class="qd q${quad(i)}"></span>${esc(i.title)} <span class="hint">· ${QUADS[quad(i)][0]}${i.date&&i.date!==k?' · '+(i.date<k?'متأخرة':DAYS[parse(i.date).getDay()]):''}</span></button></li>`).join(''):'<li class="no">ما فيه مهام مهمة. صنّف مهامك من تبويب المهام.</li>'}</ul>
+   <h3>عندك اليوم</h3><ul>${have.length?have.map(x=>`<li>${x}</li>`).join(''):'<li class="no">لا شيء مسجل لليوم</li>'}
    ${timed.map(([,i])=>`<li>${fmtTime(i.time)}: ${esc(i.title)}</li>`).join('')}</ul>
    ${not.length?`<h3>ما عندك</h3><ul>${not.map(x=>`<li class="no">${esc(x)}</li>`).join('')}</ul>`:''}
-   ${nextImp?`<h3>أقرب شيء مهم هذا الأسبوع</h3><ul><li>${esc(nextImp[1].title)}، ${DAYS[parse(nextImp[1].date).getDay()]}</li></ul>`:''}
    ${inbox?`<a href="#tasks" class="hint" style="display:block;color:var(--green)">في صندوق الالتقاط ${N(inbox)} ${inbox===1?'شيء ينتظر':'أشياء تنتظر'} التصنيف ›</a>`:''}</div>`;
 }
 let qImp=false,qQuick=false;
@@ -354,12 +362,12 @@ function viewToday(){
   const lat=habits.filter(([id])=>isLater(id)).map(hr).join('');
   const sunday=weekStart(d),rev=S.reviews[sunday];
   const reviewCard=(d.getDay()>=4&&!rev)?`<button class="card" data-review="1" style="display:block;width:100%;text-align:start;border:0;cursor:pointer"><b>مراجعة الأسبوع</b><span class="hint">سؤالان، دقيقة واحدة ›</span></button>`:'';
-  const setup=lsGet('iph-ok')?'':`<a class="card" href="#iphone" style="display:block;color:inherit;text-decoration:none"><b>تنبيهات الآيفون لمهامك</b><span class="hint">كيف تشتغل ›</span></a>`;
+  const setup='';
   return `${summary(habits,tasks)}
   <h2 class="sum">قائمة اليوم <span>${total?`${N(done)} من ${N(total)}`:''}</span></h2>
   ${total?`<ul class="list">${now}</ul>${lat?`<p class="later">بعد ساعة</p><ul class="list">${lat}</ul>`:''}`:'<p class="empty">القائمة فاضية. أضف أول مهمة تحت.</p>'}
   <div class="add"><input id="qtask" placeholder="أضف مهمة لليوم" autocomplete="off" enterkeyhint="done"><button class="btn" id="qadd">أضف</button></div>
-  <div class="togs"><span class="chip${qImp?' sel':''}" id="tImp">مهمة</span><span class="chip${qQuick?' sel':''}" id="tQuick">سريعة</span></div>
+  <div class="togs"><span class="chip${qImp?' sel':''}" id="tImp">مهمة</span><span class="chip${qQuick?' sel':''}" id="tQuick">عاجلة</span></div>
   ${reviewCard}${setup}`;
 }
 
@@ -367,7 +375,7 @@ function viewToday(){
 function viewTasks(){
   const k=tk();
   const inbox=sorted(i=>i.kind==='inbox');
-  const open=sorted(i=>i.kind==='task'&&!i.done);
+  const open=sorted(i=>i.kind==='task'&&!i.done&&!i.appt);
   const done=sorted(i=>i.kind==='task'&&i.done).slice(-30).reverse();
   const idle=sorted(i=>i.kind==='idle');
   const r=([id,it])=>row(id,it,{done:it.done,sub:taskSub(it)});
@@ -377,7 +385,7 @@ function viewTasks(){
   const un=open.filter(([,i])=>!quad(i));
   return `${inbox.length?`<h2>صندوق الالتقاط</h2><p class="hint">اضغط على أي شيء لتصنّفه.</p>
    <ul class="list">${inbox.map(([id,it])=>`<li class="row"><button class="open" data-edit="${esc(id)}"><span class="t"><span class="nm">${esc(it.title)}</span><span class="sub">صنّفه ›</span></span></button><button class="ghost" data-del="${esc(id)}" aria-label="حذف">×</button></li>`).join('')}</ul>`:''}
-  <h2>المهام حسب الأهمية والسرعة</h2>
+  <h2>مربع المهام: الأهمية والعجلة</h2><p class="hint">المهمة اللي موعدها اليوم أو بكرة تصير عاجلة تلقائيًا.</p>
   ${groups}
   ${un.length?`<div class="quad"><h3>بلا تقسيم</h3><ul class="list">${un.map(r).join('')}</ul></div>`:''}
   <button class="btn wide" data-new="task" style="margin-top:16px">مهمة جديدة</button>
@@ -392,8 +400,13 @@ const dayItems=k=>{const d=parse(k);return{tasks:tasksOn(k).filter(([,i])=>!i.do
 function dayBlock(k){
   const d=parse(k),{tasks,habits}=dayItems(k);
   return `<div class="wday"><div class="dl"><b>${DAYS[d.getDay()]}${k===tk()?' (اليوم)':''}</b><span>${greg(d,{day:'numeric',month:'long'})} · ${hij(d,{day:'numeric',month:'long'})}</span></div>
-   ${tasks.length?`<ul>${tasks.map(([id,it])=>`<li>${quad(it)?`<span class="qd q${quad(it)}"></span>`:''}${it.done?'<s>':''}${esc(it.title)}${it.done?'</s>':''}${it.time?' · '+fmtTime(it.time):''}</li>`).join('')}</ul>`:'<div class="free">لا مهام بتاريخ، يوم فاضي</div>'}
+   ${tasks.length?`<ul>${tasks.sort((a,b)=>(a[1].time||'99')<(b[1].time||'99')?-1:1).map(([id,it])=>`<li><button class="calit" data-open="${esc(id)}">${it.appt?'<span class="apt">موعد</span>':quad(it)?`<span class="qd q${quad(it)}"></span>`:''}${it.done?'<s>':''}${esc(it.title)}${it.done?'</s>':''}${it.time?' · '+fmtTime(it.time):''}</button></li>`).join('')}</ul>`:'<div class="free">يوم فاضي</div>'}
+   <button class="btn sec addapt" data-apt="${k}">+ موعد في هذا اليوم</button>
    ${habits.length?`<div class="free">${habits.length===1?'عادة واحدة':habits.length===2?'عادتان':N(habits.length)+' عادات'}</div>`:''}</div>`;
+}
+function apptList(){
+  const k=tk(),L=sorted(i=>i.kind==='task'&&i.appt&&!i.done&&i.date&&i.date>=k&&i.date<=key(addDays(today(),30))).sort((a,b)=>(a[1].date+(a[1].time||''))<(b[1].date+(b[1].time||''))?-1:1);
+  return L.length?`<div class="summ"><h3>مواعيدك القادمة</h3><ul>${L.slice(0,8).map(([id,i])=>`<li><button class="calit" data-open="${esc(id)}">${esc(i.title)} <span class="hint">· ${i.date===k?'اليوم':DAYS[parse(i.date).getDay()]+' '+greg(parse(i.date),{day:'numeric',month:'short'})}${i.time?' · '+fmtTime(i.time):''}</span></button></li>`).join('')}</ul></div>`:'';
 }
 function topList(from,to,label){
   const L=sorted(i=>i.kind==='task'&&!i.done&&i.imp&&i.date&&i.date>=from&&i.date<=to).sort((a,b)=>a[1].date<b[1].date?-1:1);
@@ -404,21 +417,21 @@ function viewCal(){
   const seg=`<div class="seg vt"><button data-cm="week" class="${calMode==='week'?'sel':''}">الأسبوع</button><button data-cm="month" class="${calMode==='month'?'sel':''}">الشهر</button></div>`;
   if(calMode==='week'){
     const ks=Array.from({length:7},(_,i)=>key(addDays(t,i)));
-    return `<h2>التقويم</h2>${seg}${topList(ks[0],ks[6],'الأسبوع')}${ks.map(dayBlock).join('')}`;
+    return `<h2>التقويم</h2>${seg}${ks.map(dayBlock).join('')}${apptList()}${topList(ks[0],ks[6],'الأسبوع')}`;
   }
   const m=calMonth||new Date(t.getFullYear(),t.getMonth(),1);
   const first=new Date(m.getFullYear(),m.getMonth(),1),last=new Date(m.getFullYear(),m.getMonth()+1,0);
   const cells=[];for(let i=0;i<first.getDay();i++)cells.push('<button class="out" tabindex="-1"></button>');
   for(let day=1;day<=last.getDate();day++){
     const d=new Date(m.getFullYear(),m.getMonth(),day,12),k=key(d),ts=tasksOn(k).filter(([,i])=>!i.done);
-    cells.push(`<button data-day="${k}" class="${k===tk()?'tod':''}${k===calSel?' sel':''}"><span class="g">${N(day)}</span><span class="h">${N(hijDay(d))}</span><span class="dots">${ts.slice(0,3).map(([,i])=>`<i class="${i.imp?'imp':''}"></i>`).join('')}</span></button>`);
+    cells.push(`<button data-day="${k}" class="${k===tk()?'tod':''}${k===calSel?' sel':''}"><span class="g">${N(day)}</span><span class="h">${N(hijDay(d))}</span><span class="dots">${ts.slice(0,3).map(([,i])=>`<i class="${i.appt?'ap':i.imp?'imp':''}"></i>`).join('')}</span></button>`);
   }
   const hspan=hij(first,{month:'long'})+(hij(first,{month:'long'})!==hij(last,{month:'long'})?' – '+hij(last,{month:'long',year:'numeric'}):' '+hij(last,{year:'numeric'}));
   return `<h2>التقويم</h2>${seg}
   <div class="mhead"><button class="ghost" data-mm="-1" aria-label="الشهر السابق">›</button><div class="sub"><b>${greg(first,{month:'long',year:'numeric'})}</b>${esc(hspan)}</div><button class="ghost" data-mm="1" aria-label="الشهر التالي">‹</button></div>
   <div class="cal">${['أحد','إثنين','ثلاثاء','أربعاء','خميس','جمعة','سبت'].map(x=>`<div class="dh">${x}</div>`).join('')}${cells.join('')}</div>
-  ${calSel&&calSel.slice(0,7)===key(first).slice(0,7)?dayBlock(calSel):''}
-  ${topList(key(first),key(last),'الشهر')}`;
+  ${(()=>{const sel=calSel||(tk().slice(0,7)===key(first).slice(0,7)?tk():null);return sel&&sel.slice(0,7)===key(first).slice(0,7)?dayBlock(sel):'<p class="hint">اضغط على أي يوم لتشوفه وتضيف موعد.</p>'})()}
+  ${apptList()}${topList(key(first),key(last),'الشهر')}`;
 }
 
 /* ---------- habits ---------- */
@@ -495,7 +508,7 @@ function openCapture(){
 function openActions(id){
   const it=S.items[id];if(!it)return;
   const habit=it.kind==='habit';
-  root.innerHTML=shell(`<h2>${esc(it.title)}</h2><p class="hint">${esc(habit?habitSub(it):(QUADS[quad(it)]||['بلا تقسيم'])[0])}</p>
+  root.innerHTML=shell(`<h2>${esc(it.title)}</h2><p class="hint">${esc(habit?habitSub(it):it.appt?'موعد':(QUADS[quad(it)]||['بلا تقسيم'])[0])}</p>
    <button class="btn wide" data-a="timer">ابدأ ١٠ دقائق</button>
    <button class="btn sec wide" data-a="remind">أرسل إلى تنبيهات الآيفون</button>
    ${habit&&!it.mother?`<button class="btn sec wide" data-a="later">${isLater(id)?'أعدها لوقتها':'أجّلها ساعة'}</button>`:''}
@@ -513,7 +526,7 @@ function openRemind(id){
    <label for="r-before">ذكّرني</label>${beforeSel('r-before',before)}
    <p class="hint" id="r-txt" style="margin-top:10px">${esc(whenTxt(when))}</p>
    <a class="btn sec wide" id="r-sc" href="${esc(shortcutUrl(it.title,alertAt(when,before),id))}">أرسل إلى التذكيرات</a>
-   <p class="hint">يحتاج اختصار "${SHORTCUT}" مرة وحدة. <a href="#iphone" id="r-how">طريقته</a></p>
+   <p class="hint">يحتاج اختصار "${SHORTCUT}" مرة وحدة.</p>
    <button class="btn wide" id="r-go">أضف إلى التقويم (الأضمن)</button>
    <p class="hint" id="r-msg"></p>
    <button class="btn sec wide" id="r-x">إغلاق</button>`);
@@ -540,20 +553,20 @@ function openReview(){
   root.onsubmit=e=>{e.preventDefault();api.reviews.set(k,{went:$('#rv-went').value.trim(),adjust:$('#rv-adj').value.trim(),at:tk()});closeSheet()};
 }
 
-function openSheet(id,kind){
-  const src=id?S.items[id]:{kind,title:'',slot:'',time:'',days:[0,1,2,3,4,5,6],active:true};
+function openSheet(id,kind,preset){
+  const src=id?S.items[id]:{kind,title:'',slot:'',time:'',days:[0,1,2,3,4,5,6],active:true,...(preset||{})};
   const it=clone(src);if(it.kind==='inbox'){it.kind='task';it.date='';}
   const habit=it.kind==='habit';let days=[...(it.days||[])];let confirmDel=false;
   const keep=()=>{const g=i=>document.getElementById(i);['title','slot','date','time'].forEach(f=>{if(g('f-'+f))it[f]=g('f-'+f).value});if(g('f-before'))it.before=+g('f-before').value;const m=g('f-mother');if(m)it.mother=m.checked};
   const segs=(name,a,b,v)=>`<div class="seg" style="margin-top:6px"><button type="button" data-seg="${name}" data-v="1" class="${v===true?'sel':''}">${a}</button><button type="button" data-seg="${name}" data-v="0" class="${v===false?'sel':''}">${b}</button></div>`;
   const draw=()=>{root.innerHTML=shell(`<form id="sf">
-   <h2>${src.kind==='inbox'?'صنّفها':id?'تعديل':habit?'عادة جديدة':'مهمة جديدة'}</h2>
+   <h2>${src.kind==='inbox'?'صنّفها':id?'تعديل':habit?'عادة جديدة':it.appt?'موعد جديد':'مهمة جديدة'}</h2>
    <label for="f-title">الاسم</label><input id="f-title" required value="${esc(it.title)}">
    ${habit?`<label for="f-slot">متى وأين</label><input id="f-slot" value="${esc(it.slot||'')}" placeholder="مثلاً: في السيارة قبل التحرك">
    <label for="f-time">وقت التنبيه</label><input id="f-time" type="time" value="${esc(it.time||'')}">
    <label>الأيام</label><div class="dayp">${DAYS.map((n,i)=>`<span class="chip${days.includes(i)?' sel':''}" data-day="${i}">${n}</span>`).join('')}</div>
    <label class="chkline"><input type="checkbox" id="f-mother" ${it.mother?'checked':''}> العادة الأم: تظهر أعلى صفحة اليوم مع سلسلة الأيام</label>`
-   :`<label>الأهمية</label>${segs('imp','مهمة','غير مهمة',it.imp)}<label>السرعة</label>${segs('quick','سريعة (أقل من ١٥ دقيقة)','تأخذ وقت',it.quick)}
+   :`${it.appt?'':`<label>الأهمية</label>${segs('imp','مهمة','غير مهمة',it.imp)}<label>العجلة</label>${segs('urg','عاجلة','غير عاجلة',it.urg!=null?it.urg:it.quick)}`}
    <div class="two"><div><label for="f-date">اليوم</label><input id="f-date" type="date" value="${esc(it.date||'')}"></div><div><label for="f-time">الوقت</label><input id="f-time" type="time" value="${esc(it.time||'')}"></div></div>
    <label for="f-before">ذكّرني</label>${beforeSel('f-before',it.before||0)}`}
    <div class="acts"><button class="btn" type="submit">حفظ</button><button class="btn sec" type="button" id="f-x">إلغاء</button></div>
@@ -611,7 +624,7 @@ function showTimer(){
 /* ---------- events ---------- */
 document.addEventListener('click',e=>{
   if(!api||e.target.closest('#sheetroot')||e.target.closest('#timerroot'))return;
-  const t=e.target.closest('[data-h],[data-tk],[data-open],[data-edit],[data-new],[data-act],[data-del],[data-dn],[data-cm],[data-mm],[data-day],[data-review],#qadd,#qidleadd,#qnoteadd,#iphok,#ics,#bulk,#bk-exp,#fab,#tImp,#tQuick');
+  const t=e.target.closest('[data-h],[data-tk],[data-open],[data-edit],[data-new],[data-act],[data-del],[data-dn],[data-cm],[data-mm],[data-day],[data-review],[data-apt],#qadd,#qidleadd,#qnoteadd,#iphok,#ics,#bulk,#bk-exp,#fab,#tImp,#tQuick');
   if(!t)return;
   const d=t.dataset;
   if(d.h)toggleHabit(d.h);
@@ -625,6 +638,7 @@ document.addEventListener('click',e=>{
   else if(d.cm){calMode=d.cm;lsSet('calMode',calMode);render()}
   else if(d.mm){const m=calMonth||new Date(today().getFullYear(),today().getMonth(),1);calMonth=new Date(m.getFullYear(),m.getMonth()+(+d.mm),1);render()}
   else if(d.day){calSel=calSel===d.day?null:d.day;render()}
+  else if(d.apt)openSheet(null,'task',{date:d.apt,appt:true,time:'',done:false,order:nextOrder()});
   else if(d.review)openReview();
   else if(t.id==='fab')openCapture();
   else if(t.id==='tImp'){qImp=!qImp;t.classList.toggle('sel',qImp)}
@@ -647,7 +661,7 @@ document.addEventListener('keydown',e=>{
 function quick(inp,kind){
   const el=document.getElementById(inp),v=el.value.trim();if(!v)return;el.value='';
   const it={kind,title:v,order:nextOrder()};
-  if(kind==='task'){const any=qImp||qQuick;Object.assign(it,{done:false,date:tk(),imp:any?qImp:null,quick:any?qQuick:null});qImp=false;qQuick=false}
+  if(kind==='task'){const any=qImp||qQuick;Object.assign(it,{done:false,date:tk(),imp:any?qImp:null,urg:any?qQuick:null});qImp=false;qQuick=false}
   api.items.set(uid(),it);
 }
 function exportData(){
