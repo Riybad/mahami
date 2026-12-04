@@ -256,8 +256,10 @@ function iosDate(w){
   const M=['January','February','March','April','May','June','July','August','September','October','November','December'];
   const h=d.getHours();return M[d.getMonth()]+' '+d.getDate()+', '+d.getFullYear()+' at '+(((h+11)%12)+1)+':'+pad(d.getMinutes())+' '+(h<12?'AM':'PM');
 }
-function shortcutUrl(title,when){
-  return 'shortcuts://run-shortcut?name='+encodeURIComponent(SHORTCUT)+'&input=text&text='+encodeURIComponent(title+'\n'+iosDate(when));
+function shortcutUrl(title,when,id){
+  /* tested 2026-12-04: the ready-made shortcut takes 3 lines: title / YYYY-MM-DD HH:MM / m-id */
+  const d=(when||'').replace('T',' ');
+  return 'shortcuts://run-shortcut?name='+encodeURIComponent(SHORTCUT)+'&input=text&text='+encodeURIComponent(String(title).replace(/\n/g,' ')+'\n'+d+'\n'+'m-'+(id||'test'));
 }
 function taskIcs(title,when,before,id){
   const d=new Date(when),z=x=>x.getFullYear()+pad(x.getMonth()+1)+pad(x.getDate())+'T'+pad(x.getHours())+pad(x.getMinutes())+'00';
@@ -450,21 +452,9 @@ function viewMe(){
 function viewIphone(){
   return `<h2>تنبيهات الآيفون</h2>
   <div class="card"><b>أرسل المهمة إلى التذكيرات</b>
-   <p class="hint">اختصار واحد تسويه مرة، بعدها تضغط على المهمة ثم "أرسل إلى تنبيهات الآيفون" ثم "أرسل إلى التذكيرات".</p>
-   <a class="btn wide" href="guide.html">شرح مصوّر خطوة خطوة</a>
-   <p class="hint">في تطبيق Shortcuts اضغط + وسمّه بالضبط: <span class="code">${SHORTCUT}</span> ثم أضف هذي الإجراءات بالترتيب:</p>
-   <ol class="steps" dir="ltr" style="text-align:left">
-    <li><span class="code">Split Text</span> : Shortcut Input, by New Lines</li>
-    <li><span class="code">Get Item from List</span> : First Item</li>
-    <li><span class="code">Get Item from List</span> : Last Item</li>
-    <li><span class="code">Get Dates from Input</span> : on the Last Item</li>
-    <li><span class="code">Add New Reminder</span> : title = First Item, Show More, Alert = Dates</li>
-   </ol>
-   ${(()=>{const w=alertAt(defaultWhen({}),0),t1=iosDate(w),fixed='December 24, 2026 at 10:00 AM';
-     return `<p class="hint" dir="ltr" style="text-align:left">version 4<br>line 1: [تجربة من موقع مهامي]<br>line 2: [${esc(t1)}]</p>
-     <a class="btn wide" href="${esc(shortcutUrl('تجربة من موقع مهامي',w))}">جرّب الآن (١)</a>
-     <a class="btn sec wide" href="shortcuts://run-shortcut?name=${encodeURIComponent(SHORTCUT)}&input=text&text=${encodeURIComponent('Test two\n'+fixed)}">جرّب الآن (٢): موعد ثابت</a>
-     <p class="hint" dir="ltr" style="text-align:left">test 2 line 2: [${fixed}]</p>`})()}
+   <p class="hint">اضغط على أي مهمة ثم "أرسل إلى التذكيرات".</p>
+   <p class="hint">الاختصار الجاهز «<span class="code">${SHORTCUT}</span>» مثبّت عندك، لا تبنيه بيدك.</p>
+   <a class="btn wide" href="${esc(shortcutUrl('تجربة من موقع مهامي',alertAt(defaultWhen({}),0),'test'))}">جرّب الآن</a>
    <p class="hint">إذا ظهر في Reminders تذكير باسم «تجربة من موقع مهامي» فالربط شغال، احذفه.</p></div>
   <div class="card"><b>بديل بدون اختصارات: التقويم</b>
    <p class="hint">من نفس النافذة اختر "أو أضف إلى التقويم"، أو ارفع كل مهامك مرة وحدة:</p>
@@ -522,12 +512,12 @@ function openRemind(id){
    <label for="r-when">الموعد</label><input id="r-when" type="datetime-local" value="${esc(when)}">
    <label for="r-before">ذكّرني</label>${beforeSel('r-before',before)}
    <p class="hint" id="r-txt" style="margin-top:10px">${esc(whenTxt(when))}</p>
-   <a class="btn sec wide" id="r-sc" href="${esc(shortcutUrl(it.title,alertAt(when,before)))}">أرسل إلى التذكيرات (بالاختصار، تجريبي)</a>
+   <a class="btn sec wide" id="r-sc" href="${esc(shortcutUrl(it.title,alertAt(when,before),id))}">أرسل إلى التذكيرات</a>
    <p class="hint">يحتاج اختصار "${SHORTCUT}" مرة وحدة. <a href="#iphone" id="r-how">طريقته</a></p>
    <button class="btn wide" id="r-go">أضف إلى التقويم (الأضمن)</button>
    <p class="hint" id="r-msg"></p>
    <button class="btn sec wide" id="r-x">إغلاق</button>`);
-  root.oninput=root.onchange=()=>{when=$('#r-when').value;before=+$('#r-before').value;$('#r-txt').textContent=whenTxt(when);$('#r-sc').href=shortcutUrl(it.title,alertAt(when,before))};
+  root.oninput=root.onchange=()=>{when=$('#r-when').value;before=+$('#r-before').value;$('#r-txt').textContent=whenTxt(when);$('#r-sc').href=shortcutUrl(it.title,alertAt(when,before),id)};
   root.onclick=e=>{const t=e.target;if(t.id==='sbg'||t.id==='r-x'||t.id==='r-how'){closeSheet();return}
     if(t.id==='r-sc'){const o={...S.items[id],sent:true,before};if(it.kind==='task'&&when){o.date=when.slice(0,10);o.time=when.slice(11,16)}api.items.set(id,o);return}
     if(t.id==='r-go'){if(!when){$('#r-msg').textContent='اختر الموعد أولًا.';return}
