@@ -232,6 +232,42 @@ const hijDay=d=>{try{return new Intl.DateTimeFormat('en-u-ca-islamic-umalqura',{
 const S={items:{},logs:{},notes:{},reviews:{}};
 let api=null,mode='',tab='today',calMode=lsGet('calMode')||'month',calMonth=null,calSel=null;
 
+/* ---------- sync between devices: a private GitHub gist ---------- */
+const CK='mahami-cloud';
+const cloud=()=>{try{return JSON.parse(lsGet(CK)||'null')}catch(e){return null}};
+let cloudMsg='',pushT=null,pulling=false;
+const gh=(path,opt={})=>fetch('https://api.github.com'+path,{...opt,headers:{Authorization:'Bearer '+cloud().token,Accept:'application/vnd.github+json','Content-Type':'application/json'},cache:'no-store'}).then(r=>{if(!r.ok)throw r.status;return r.json()});
+function mergeInto(d){
+  const del={...(d._del||{})};S._del=S._del||{};
+  ['items','logs','notes','reviews'].forEach(c=>{
+    const td={...(S._del[c]||{}),...(del[c]||{})};Object.keys(del[c]||{}).forEach(id=>td[id]=Math.max(del[c][id],(S._del[c]||{})[id]||0));S._del[c]=td;
+    const R=d[c]||{},L=S[c]||{},out={};
+    new Set([...Object.keys(L),...Object.keys(R)]).forEach(id=>{const a=L[id],b=R[id];const w=!a?b:!b?a:((b._u||0)>(a._u||0)?b:a);if(td[id]&&td[id]>=(w._u||0))return;out[id]=w});
+    S[c]=out});
+}
+async function cloudPull(){
+  const c=cloud();if(!c||!c.gist||pulling)return;pulling=true;
+  try{const g=await gh('/gists/'+c.gist);const f=g.files['mahami.json'];let t=f.content;if(f.truncated)t=await(await fetch(f.raw_url,{cache:'no-store'})).text();
+    const before=JSON.stringify(S);mergeInto(JSON.parse(t||'{}'));const after=JSON.stringify(S);
+    if(after!==before)lsSet('mahami-v2',after);const was=cloudMsg;cloudMsg='متزامن · '+fmtTime(pad(new Date().getHours())+':'+pad(new Date().getMinutes()));
+    if(after!==before||!was.startsWith('متزامن'))render();else{const st=$('#cloudst');if(st)st.textContent=cloudMsg}
+    if(after!==(t&&JSON.stringify(JSON.parse(t))))cloudPushNow()}
+  catch(e){cloudMsg=e===401?'المفتاح غير صالح، اربطه من جديد':'تعذّرت المزامنة، تحقق من الإنترنت';render()}finally{pulling=false}
+}
+function cloudPushNow(){const c=cloud();if(!c||!c.gist)return Promise.resolve();
+  return gh('/gists/'+c.gist,{method:'PATCH',body:JSON.stringify({files:{'mahami.json':{content:JSON.stringify(S)}}})}).catch(()=>{cloudMsg='تعذّر الرفع، بيحاول مرة ثانية';const st=$('#cloudst');if(st)st.textContent=cloudMsg})}
+function cloudPush(){if(!cloud())return;clearTimeout(pushT);pushT=setTimeout(cloudPushNow,1500)}
+async function cloudLink(token){
+  token=(token||'').trim();if(!token)return;lsSet(CK,JSON.stringify({token}));cloudMsg='جارٍ الربط…';render();
+  try{const list=await gh('/gists?per_page=100');let g=list.find(x=>x.description==='mahami-sync'&&x.files['mahami.json']);
+    if(!g)g=await gh('/gists',{method:'POST',body:JSON.stringify({description:'mahami-sync',public:false,files:{'mahami.json':{content:JSON.stringify(S)}}})});
+    lsSet(CK,JSON.stringify({token,gist:g.id}));await cloudPull()}
+  catch(e){lsSet(CK,null);cloudMsg=e===401?'المفتاح غير صحيح، انسخه من جديد':'تعذّر الربط، تأكد أن المفتاح فيه صلاحية gist';render()}
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')cloudPull()});
+window.mahamiSync={pull:()=>cloudPull(),del:(c,id)=>api[c].del(id),items:()=>Object.values(S.items).map(i=>i.title)};
+setInterval(()=>{if(document.visibilityState==='visible')cloudPull()},60000);
+
 /* ---------- storage: this browser (localStorage) ---------- */
 const queues={};
 const serial=(p,fn)=>(queues[p]=(queues[p]||Promise.resolve()).then(fn).catch(e=>{console.warn(e);status('تعذّر الحفظ، حاول مرة أخرى')}));
@@ -240,8 +276,9 @@ function status(t){const s=$('#status');if(s)s.textContent=t||''}
 function localApi(){
   const K='mahami-v2';
   try{const v=JSON.parse(lsGet(K)||'null');if(v)Object.assign(S,v)}catch(e){}
-  const save=()=>lsSet(K,JSON.stringify(S));
-  const mk=name=>({set:(id,d)=>{S[name][id]=d;save();render()},del:id=>{delete S[name][id];save();render()}});
+  const save=()=>{lsSet(K,JSON.stringify(S));cloudPush()};
+  /* every write stamps the time, and a delete leaves a tombstone, so two devices can be merged */
+  const mk=name=>({set:(id,d)=>{S[name][id]={...d,_u:Date.now()};save();render()},del:id=>{delete S[name][id];S._del=S._del||{};(S._del[name]=S._del[name]||{})[id]=Date.now();save();render()}});
   return{items:mk('items'),logs:mk('logs'),notes:mk('notes'),reviews:mk('reviews'),save};
 }
 /* ---------- logic ---------- */
@@ -480,7 +517,16 @@ function viewMe(){
   <h2>مراجعاتي الأسبوعية</h2>
   <button class="btn sec wide" data-review="1">${S.reviews[weekStart(today())]?'عدّل مراجعة هذا الأسبوع':'راجع هذا الأسبوع'}</button>
   ${rs.map(([k,r])=>`<div class="rev"><small class="hint">أسبوع ${greg(parse(k),{day:'numeric',month:'long'})}</small><b>وش مشى</b><p>${esc(r.went||'')}</p><b>وش أعدّل</b><p>${esc(r.adjust||'')}</p></div>`).join('')}
-  <h2>نسخة احتياطية</h2><p class="hint">بياناتك محفوظة في هذا المتصفح فقط. نزّل نسخة من وقت لآخر، واسترجعها لو غيّرت الجهاز أو المتصفح.</p>
+  <h2>المزامنة بين أجهزتك</h2>
+  ${cloud()&&cloud().gist?`<p class="card ok" id="cloudst">${esc(cloudMsg||'مربوط، ومهامك تتزامن بين الآيفون والماك')}</p>
+   <button class="btn sec wide" id="cl-now">زامن الحين</button><button class="btn sec wide" id="cl-off">افصل هذا الجهاز</button>`
+  :`<p class="hint">تسويها مرة وحدة على كل جهاز (الآيفون والماك):</p>
+   <ol class="steps"><li>افتح <a href="https://github.com/settings/tokens/new?scopes=gist&description=mahami" target="_blank" rel="noopener">هذا الرابط</a> وسجّل دخولك في GitHub.</li>
+   <li>في <b>Expiration</b> اختر <b>No expiration</b>، وانزل تحت واضغط <b>Generate token</b>.</li>
+   <li>انسخ المفتاح (يبدأ بـ ghp_) والصقه هنا واضغط «اربط». على الجهاز الثاني الصق نفس المفتاح، فاحفظه في الملاحظات.</li></ol>
+   <input id="cl-tok" placeholder="ghp_..." autocomplete="off" dir="ltr"><button class="btn wide" id="cl-link" style="margin-top:8px">اربط</button>
+   ${cloudMsg?`<p class="hint" id="cloudst">${esc(cloudMsg)}</p>`:''}`}
+  <h2>نسخة احتياطية</h2><p class="hint">بياناتك محفوظة في هذا المتصفح، وتتزامن إذا ربطت المزامنة فوق. نزّل نسخة من وقت لآخر، واسترجعها لو غيّرت الجهاز أو المتصفح.</p>
   <button class="btn sec wide" id="bk-exp">نزّل نسخة احتياطية</button>
   <label class="btn sec wide" for="bk-imp" style="cursor:pointer">استرجع من ملف</label><input type="file" id="bk-imp" accept="application/json,.json" hidden>
   <p class="hint" id="bk-msg"></p>`;
@@ -509,7 +555,7 @@ function render(){
   if(pendingDone&&Object.keys(S.items).length)applySync();
   renderHead();
   const a=document.activeElement,f=a&&/^q/.test(a.id||'')?{id:a.id,v:a.value}:null;
-  $('#view').innerHTML=(syncMsg&&tab==='today'?`<p class="card ok" style="margin-top:16px">${esc(syncMsg)}</p>`:'')+({today:viewToday,tasks:viewTasks,cal:viewCal,habits:viewHabits,me:viewMe,iphone:viewIphone}[tab]||viewToday)()+`<p class="status" id="status">${mode==='local'?'محفوظ في هذا المتصفح فقط':''}</p>`;
+  $('#view').innerHTML=(syncMsg&&tab==='today'?`<p class="card ok" style="margin-top:16px">${esc(syncMsg)}</p>`:'')+({today:viewToday,tasks:viewTasks,cal:viewCal,habits:viewHabits,me:viewMe,iphone:viewIphone}[tab]||viewToday)()+`<p class="status" id="status">${mode==='local'?(cloud()&&cloud().gist?'متزامن بين أجهزتك':'محفوظ في هذا المتصفح فقط'):''}</p>`;
   document.querySelectorAll('nav a').forEach(x=>x.classList.toggle('cur',x.dataset.t===tab));
   if(f){const el=document.getElementById(f.id);if(el){el.value=f.v;el.focus()}}
 }
@@ -648,7 +694,7 @@ function showTimer(){
 /* ---------- events ---------- */
 document.addEventListener('click',e=>{
   if(!api||e.target.closest('#sheetroot')||e.target.closest('#timerroot'))return;
-  const t=e.target.closest('[data-h],[data-tk],[data-open],[data-edit],[data-new],[data-act],[data-del],[data-dn],[data-cm],[data-mm],[data-day],[data-review],[data-apt],#qadd,#qidleadd,#qnoteadd,#iphok,#ics,#bulk,#bk-exp,#fab,#tImp,#tQuick');
+  const t=e.target.closest('[data-h],[data-tk],[data-open],[data-edit],[data-new],[data-act],[data-del],[data-dn],[data-cm],[data-mm],[data-day],[data-review],[data-apt],#qadd,#cl-link,#cl-now,#cl-off,#qidleadd,#qnoteadd,#iphok,#ics,#bulk,#bk-exp,#fab,#tImp,#tQuick');
   if(!t)return;
   const d=t.dataset;
   if(d.h)toggleHabit(d.h);
@@ -668,6 +714,9 @@ document.addEventListener('click',e=>{
   else if(t.id==='tImp'){qImp=!qImp;t.classList.toggle('sel',qImp)}
   else if(t.id==='tQuick'){qQuick=!qQuick;t.classList.toggle('sel',qQuick)}
   else if(t.id==='qadd')quick('qtask','task');
+  else if(t.id==='cl-link')cloudLink($('#cl-tok').value);
+  else if(t.id==='cl-now')cloudPull();
+  else if(t.id==='cl-off'){lsSet(CK,null);cloudMsg='';render()}
   else if(t.id==='qidleadd')quick('qidle','idle');
   else if(t.id==='iphok'){lsSet('iph-ok','1');render()}
   else if(t.id==='ics')saveIcs();
@@ -719,7 +768,7 @@ window.addEventListener('hashchange',route);
 let lastDay=tk();setInterval(()=>{if(tk()!==lastDay){lastDay=tk();render()}},60000);
 
 /* ---------- start ---------- */
-api=localApi();mode='local';route();showTimer();
+api=localApi();mode='local';route();showTimer();cloudPull();
 addEventListener('storage',e=>{if(e.key==='mahami-v2'){try{Object.assign(S,JSON.parse(e.newValue||'{}'))}catch(x){}render()}});
 }
 </script>
