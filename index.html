@@ -136,6 +136,30 @@ details summary{cursor:pointer;color:var(--mute);margin-top:16px;padding:8px 0}
 .calit{all:unset;cursor:pointer;display:block;width:100%;padding:4px 0}
 .apt{font-size:12px;font-weight:600;border:1px solid var(--line);border-radius:8px;padding:0 6px;margin-inline-end:6px}
 .addapt{margin-top:8px;width:100%}
+/* polish: clearer summary, tidy lists */
+.summ h3{font-family:"Noto Kufi Arabic",sans-serif;font-size:15px;color:var(--green);margin-top:4px}
+.summ h3+ul{margin-bottom:14px}
+.summ .top li{padding:6px 0;border-bottom:1px solid var(--line)}
+.summ .top li:last-child{border-bottom:0}
+.list .row:last-child{border-bottom:0}
+.quad .list{margin-top:2px}
+.quad h3 .tag{margin-inline-start:auto}
+nav.tabs a{transition:color .15s}
+.row,.calit,.btn{transition:background-color .15s,opacity .15s}
+.calit:hover .hint,.open:hover .nm{color:var(--green)}
+/* Mac / wide screens: use the space */
+@media (min-width:900px){
+  .wrap{max-width:1060px}
+  .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,380px);gap:32px;align-items:start}
+  .cols>aside{position:sticky;top:16px}
+  .cols.rev>aside{grid-column:2;grid-row:1}.cols.rev>section{grid-column:1;grid-row:1}
+  .cols>aside>.summ:first-child{margin-top:26px}
+  .matrix{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:10px}
+  .matrix .quad{margin-top:0;min-height:170px}
+  .cal button{min-height:76px}
+  nav.tabs .wrap{max-width:640px}
+  .wird{max-width:640px}
+}
 .cal button.tod{background:var(--surf)}
 .cal button.sel{border-color:var(--green)}
 .cal button.out{visibility:hidden}
@@ -345,7 +369,7 @@ function summary(habits,tasks){
   const inbox=sorted(i=>i.kind==='inbox').length;
   const open=sorted(i=>i.kind==='task'&&!i.done&&!i.appt&&(!i.date||i.date<=key(addDays(d,7))));
   const top=[...open.filter(([,i])=>quad(i)===1),...open.filter(([,i])=>quad(i)===2).slice(0,3)].slice(0,5);
-  return `<div class="summ"><h3>أهم أعمالك</h3><ul>${top.length?top.map(([id,i])=>`<li><button class="calit" data-open="${esc(id)}"><span class="qd q${quad(i)}"></span>${esc(i.title)} <span class="hint">· ${QUADS[quad(i)][0]}${i.date&&i.date!==k?' · '+(i.date<k?'متأخرة':DAYS[parse(i.date).getDay()]):''}</span></button></li>`).join(''):'<li class="no">ما فيه مهام مهمة. صنّف مهامك من تبويب المهام.</li>'}</ul>
+  return `<div class="summ"><h3>أهم أعمالك</h3><ul class="top">${top.length?top.map(([id,i])=>`<li><button class="calit" data-open="${esc(id)}"><span class="qd q${quad(i)}"></span>${esc(i.title)} <span class="hint">· ${QUADS[quad(i)][0]}${i.date&&i.date!==k?' · '+(i.date<k?'متأخرة':DAYS[parse(i.date).getDay()]):''}</span></button></li>`).join(''):'<li class="no">ما فيه مهام مهمة. صنّف مهامك من تبويب المهام.</li>'}</ul>
    <h3>عندك اليوم</h3><ul>${have.length?have.map(x=>`<li>${x}</li>`).join(''):'<li class="no">لا شيء مسجل لليوم</li>'}
    ${timed.map(([,i])=>`<li>${fmtTime(i.time)}: ${esc(i.title)}</li>`).join('')}</ul>
    ${not.length?`<h3>ما عندك</h3><ul>${not.map(x=>`<li class="no">${esc(x)}</li>`).join('')}</ul>`:''}
@@ -363,12 +387,12 @@ function viewToday(){
   const sunday=weekStart(d),rev=S.reviews[sunday];
   const reviewCard=(d.getDay()>=4&&!rev)?`<button class="card" data-review="1" style="display:block;width:100%;text-align:start;border:0;cursor:pointer"><b>مراجعة الأسبوع</b><span class="hint">سؤالان، دقيقة واحدة ›</span></button>`:'';
   const setup='';
-  return `${summary(habits,tasks)}
+  return `<div class="cols rev"><aside>${summary(habits,tasks)}</aside><section>
   <h2 class="sum">قائمة اليوم <span>${total?`${N(done)} من ${N(total)}`:''}</span></h2>
   ${total?`<ul class="list">${now}</ul>${lat?`<p class="later">بعد ساعة</p><ul class="list">${lat}</ul>`:''}`:'<p class="empty">القائمة فاضية. أضف أول مهمة تحت.</p>'}
   <div class="add"><input id="qtask" placeholder="أضف مهمة لليوم" autocomplete="off" enterkeyhint="done"><button class="btn" id="qadd">أضف</button></div>
   <div class="togs"><span class="chip${qImp?' sel':''}" id="tImp">مهمة</span><span class="chip${qQuick?' sel':''}" id="tQuick">عاجلة</span></div>
-  ${reviewCard}${setup}`;
+  ${reviewCard}${setup}</section></div>`;
 }
 
 /* ---------- tasks ---------- */
@@ -386,7 +410,7 @@ function viewTasks(){
   return `${inbox.length?`<h2>صندوق الالتقاط</h2><p class="hint">اضغط على أي شيء لتصنّفه.</p>
    <ul class="list">${inbox.map(([id,it])=>`<li class="row"><button class="open" data-edit="${esc(id)}"><span class="t"><span class="nm">${esc(it.title)}</span><span class="sub">صنّفه ›</span></span></button><button class="ghost" data-del="${esc(id)}" aria-label="حذف">×</button></li>`).join('')}</ul>`:''}
   <h2>مربع المهام: الأهمية والعجلة</h2><p class="hint">المهمة اللي موعدها اليوم أو بكرة تصير عاجلة تلقائيًا.</p>
-  ${groups}
+  <div class="matrix">${groups}</div>
   ${un.length?`<div class="quad"><h3>بلا تقسيم</h3><ul class="list">${un.map(r).join('')}</ul></div>`:''}
   <button class="btn wide" data-new="task" style="margin-top:16px">مهمة جديدة</button>
   ${done.length?`<details><summary>المنجزة (${N(done.length)})</summary><ul class="list">${done.map(r).join('')}</ul></details>`:''}
@@ -427,11 +451,11 @@ function viewCal(){
     cells.push(`<button data-day="${k}" class="${k===tk()?'tod':''}${k===calSel?' sel':''}"><span class="g">${N(day)}</span><span class="h">${N(hijDay(d))}</span><span class="dots">${ts.slice(0,3).map(([,i])=>`<i class="${i.appt?'ap':i.imp?'imp':''}"></i>`).join('')}</span></button>`);
   }
   const hspan=hij(first,{month:'long'})+(hij(first,{month:'long'})!==hij(last,{month:'long'})?' – '+hij(last,{month:'long',year:'numeric'}):' '+hij(last,{year:'numeric'}));
-  return `<h2>التقويم</h2>${seg}
+  return `<h2>التقويم</h2>${seg}<div class="cols"><section>
   <div class="mhead"><button class="ghost" data-mm="-1" aria-label="الشهر السابق">›</button><div class="sub"><b>${greg(first,{month:'long',year:'numeric'})}</b>${esc(hspan)}</div><button class="ghost" data-mm="1" aria-label="الشهر التالي">‹</button></div>
-  <div class="cal">${['أحد','إثنين','ثلاثاء','أربعاء','خميس','جمعة','سبت'].map(x=>`<div class="dh">${x}</div>`).join('')}${cells.join('')}</div>
+  <div class="cal">${['أحد','إثنين','ثلاثاء','أربعاء','خميس','جمعة','سبت'].map(x=>`<div class="dh">${x}</div>`).join('')}${cells.join('')}</div></section><aside>
   ${(()=>{const sel=calSel||(tk().slice(0,7)===key(first).slice(0,7)?tk():null);return sel&&sel.slice(0,7)===key(first).slice(0,7)?dayBlock(sel):'<p class="hint">اضغط على أي يوم لتشوفه وتضيف موعد.</p>'})()}
-  ${apptList()}${topList(key(first),key(last),'الشهر')}`;
+  ${apptList()}${topList(key(first),key(last),'الشهر')}</aside></div>`;
 }
 
 /* ---------- habits ---------- */
