@@ -573,6 +573,7 @@ function viewMe(){
    ${cloudMsg?`<p class="hint" id="cloudst">${esc(cloudMsg)}</p>`:''}`}
   ${booksHtml()}
   <h2>نسخة احتياطية</h2><p class="hint">بياناتك محفوظة في هذا المتصفح، وتتزامن إذا ربطت المزامنة فوق. نزّل نسخة من وقت لآخر، واسترجعها لو غيّرت الجهاز أو المتصفح.</p>
+  ${snapsHtml()}
   <button class="btn sec wide" id="bk-exp">نزّل نسخة احتياطية</button>
   <label class="btn sec wide" for="bk-imp" style="cursor:pointer">استرجع من ملف</label><input type="file" id="bk-imp" accept="application/json,.json" hidden>
   <p class="hint" id="bk-msg"></p>`;
@@ -955,6 +956,31 @@ function quick(inp,kind){
   if(kind==='task'){const any=qImp||qQuick;Object.assign(it,{done:false,date:tk(),imp:any?qImp:null,urg:any?qQuick:null});qImp=false;qQuick=false}
   api.items.set(uid(),it);
 }
+/* ---------- automatic local snapshots: every 2 days, the last 3 are kept ---------- */
+const BK='mahami-bak';
+const snaps=()=>{try{return JSON.parse(lsGet(BK)||'[]')}catch(e){return[]}};
+function autoBackup(){
+  try{
+    if(!Object.keys(S.items||{}).length&&!Object.keys(S.notes||{}).length)return;
+    const L=snaps();
+    if(L[0]&&Date.now()-L[0].t<2*864e5)return;
+    L.unshift({t:Date.now(),n:Object.keys(S.items||{}).length,d:JSON.stringify(S)});
+    lsSet(BK,JSON.stringify(L.slice(0,3)));
+  }catch(e){}
+}
+function snapsHtml(){
+  const L=snaps(),c=cloud()&&cloud().gist;
+  return `<p class="hint">${c?'مزامنتك شغالة، ونسختك محفوظة خارج الجهاز في حسابك على GitHub.':'المزامنة غير مفعّلة، فنسخك محفوظة داخل هذا المتصفح فقط. فعّلها من الأعلى لتصير نسختك خارج الجهاز.'}</p>
+  <p class="hint">نسخة تلقائية كل يومين (نحتفظ بآخر ٣):</p>
+  ${L.length?L.map((x,i)=>`<div class="row" style="min-height:56px"><span class="nm" style="flex:1">${greg(new Date(x.t),{day:'numeric',month:'long'})} · ${N(x.n)} عنصر</span><button class="btn sec" style="min-height:40px;padding:6px 14px;font-size:15px" data-snap="${i}">استرجع</button></div>`).join(''):'<p class="hint">ما فيه نسخة لسا، تنحفظ أول نسخة تلقائيًا.</p>'}`;
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-snap]');if(!b||!api)return;
+  const x=snaps()[+b.dataset.snap];if(!x)return;
+  if(!confirm('سيُستبدل كل ما في الموقع الآن بهذي النسخة. متأكد؟'))return;
+  try{const d=JSON.parse(x.d);['items','logs','notes','reviews'].forEach(k=>{S[k]=d[k]&&typeof d[k]==='object'?d[k]:{}});api.save();render()}catch(err){}
+});
+
 function exportData(){
   const text=JSON.stringify({app:'mahami',v:2,at:new Date().toISOString(),data:S},null,1);
   const u=URL.createObjectURL(new Blob([text],{type:'application/json'})),l=document.createElement('a');
@@ -980,13 +1006,16 @@ function applySync(){
   if(n)syncMsg=`تم تحديث ${n===1?'مهمة واحدة':N(n)+' مهام'} من التذكيرات.`;
   pendingDone=left.length?left:null;
 }
+let firstRoute=true;
 const route=()=>{let h=location.hash.slice(1);
+  if(firstRoute){firstRoute=false;if(!h.startsWith('done-')){h='week';try{history.replaceState(null,'','#week')}catch(e){}}}
   if(h.startsWith('done-')){pendingDone=[...new Set((h.match(/m-(i[a-z0-9]+)/g)||[]).map(x=>x.slice(2)))];syncMsg='جارٍ المزامنة…';setTimeout(()=>{if(pendingDone){pendingDone=null;if(syncMsg==='جارٍ المزامنة…')syncMsg='كل المنجز في التذكيرات منجز هنا أصلًا.';render()}},12000);h='week';try{history.replaceState(null,'','#week')}catch(e){}}tab=['tasks','cal','me','iphone','week'].includes(h)?h:'week';closeSheet();render();window.scrollTo(0,0)};
 window.addEventListener('hashchange',route);
 let lastDay=tk();setInterval(()=>{if(tk()!==lastDay){lastDay=tk();render()}},60000);
 
 /* ---------- start ---------- */
-api=localApi();mode='local';route();showTimer();cloudPull();
+api=localApi();mode='local';autoBackup();route();showTimer();cloudPull();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)autoBackup()});
 addEventListener('storage',e=>{if(e.key==='mahami-v2'){try{Object.assign(S,JSON.parse(e.newValue||'{}'))}catch(x){}render()}});
 }
 </script>
