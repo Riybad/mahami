@@ -8,7 +8,7 @@
 <style>body{margin:0}img{max-width:100%}[hidden]{display:none!important}
 .wk-top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px}
 .wk-top h2{margin:20px 0 6px}
-.wk{display:grid;grid-template-columns:30px repeat(7,minmax(0,1fr));gap:2px;margin-top:8px;direction:rtl}
+.wk{display:grid;grid-template-columns:50px repeat(7,minmax(0,1fr));gap:2px;margin-top:8px;direction:rtl}
 .wk .dh{font-size:12px;text-align:center;padding:6px 0;border-radius:10px;color:var(--mute);font-weight:600;cursor:pointer;line-height:1.2}
 .wk .dh.tod{background:var(--band);color:var(--bandink)}
 .wk .ax{position:relative;font-size:10px;color:var(--mute);text-align:center}
@@ -174,7 +174,7 @@ nav.tabs a{transition:color .15s}
 .calit:hover .hint,.open:hover .nm{color:var(--green)}
 /* Mac / wide screens: use the space */
 @media (min-width:900px){
-  .wkpage{display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr) minmax(0,190px);gap:24px;align-items:start}
+  .wkpage{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:28px;align-items:start}
   .wkpray{position:sticky;top:12px}
   .wkpage>aside{position:sticky;top:12px;max-height:calc(100vh - 90px);overflow:auto;padding-inline-end:4px}
   .wrap{max-width:1060px}
@@ -228,6 +228,8 @@ nav.tabs a{font-size:14px;padding:16px 2px}
 @media (max-width:899px){.wkpray{order:-2}.wkpray .pray{margin-top:12px}.pray ul{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}}
 input[type=time],input[type=date],input[type=datetime-local]{direction:ltr;text-align:right;unicode-bidi:plaintext}
 input[type=time]::-webkit-datetime-edit,input[type=date]::-webkit-datetime-edit,input[type=datetime-local]::-webkit-datetime-edit{direction:ltr}
+.wk .ax .pm{position:absolute;inset-inline-end:0;width:35px;border-top:2px solid var(--ink);font-style:normal}
+.wk .ax .pm em{display:block;font-style:normal;font-size:9.5px;line-height:1.15;text-align:center;color:var(--ink);margin-top:1px}
 </style>
 
 </head><body>
@@ -619,7 +621,8 @@ function viewWeek(){
   const heads=DAYS.map((n,i)=>`<div class="dh${i===(wkMode==='day'?wkDay:t.getDay())?' tod':''}" data-wkd="${i}">${n.replace('ال','')}</div>`).join('');
   let body;
   if(wkMode==='week'){
-    const ax=Array.from({length:WK1-WK0+1},(_,k)=>`<span style="top:${k*HH}px">${N(((WK0+k)%24)||24)}</span>`).join('');
+    const PT=prayerTimes(t,cityIx);
+    const ax=Array.from({length:WK1-WK0+1},(_,k)=>`<span style="top:${k*HH}px;inset-inline-start:0;inset-inline-end:auto;width:14px">${N(((WK0+k)%24)||24)}</span>`).join('')+['fajr','dhuhr','asr','maghrib','isha'].map(k=>{const nm=PNAMES.find(p=>p[0]===k)[1];return PT[k]>=WK0*60&&PT[k]<WK1*60?`<i class="pm" style="top:${(PT[k]-WK0*60)/60*HH}px"><em>${nm}<br>${fmtTime(fromMin(PT[k])).replace(/ [صم]$/,'')}</em></i>`:''}).join('');
     const nowM=t.getHours()*60+t.getMinutes();
     const cols=DAYS.map((_,d)=>{
       const bl=lanes([...blocks(d),...wkTasks(d,true).map(taskBlk)].sort((a,b)=>toMin(a[1].start)-toMin(b[1].start))).map(({id,b,lane,n})=>{
@@ -637,7 +640,7 @@ function viewWeek(){
     body=`<div class="wk" style="grid-template-columns:repeat(7,minmax(0,1fr))">${heads}</div>
     <div class="dayl">${L.length?L.map(([id,b])=>`<button class="blkrow" ${b.task?'data-wkt':'data-wkb'}="${esc(id)}"><span class="bar" style="background:${b.task?'var(--green)':WKC[b.color||0]}"></span><span class="nm" style="${b.done?'text-decoration:line-through;opacity:.6':''}">${b.task?'✓ ':''}${esc(b.title)}<span class="tm">${fmtTime(b.start)} إلى ${fmtTime(b.end)}${b.task?' · مهمة':''}</span></span></button>`).join(''):'<p class="empty">ما فيه شي في هذا اليوم</p>'}${un.length?`<h2 style="font-size:17px;margin:18px 0 4px">مهام بدون وقت</h2>`+un.map(([id,i])=>`<button class="blkrow" data-wkt="${esc(id)}"><span class="bar" style="background:var(--mute)"></span><span class="nm" style="${i.done?'text-decoration:line-through;opacity:.6':''}">${esc(i.title)}<span class="tm">اضغط وحدّد لها وقت</span></span></button>`).join(''):''}</div>`;
   }
-  return `<div class="wkpage"><aside class="wkside">${todayPanel()}</aside><section><div class="wk-top"><h2>جدول الأسبوع</h2><button class="btn" data-wkn="1" style="min-height:44px;padding:8px 16px">+ إضافة</button></div>${seg}${body}</section><aside class="wkpray">${prayerCard()}</aside></div>`;
+  return `<div class="wkpage"><aside class="wkside">${todayPanel()}</aside><section><div class="wk-top"><h2>جدول الأسبوع</h2><button class="btn" data-wkn="1" style="min-height:44px;padding:8px 16px">+ إضافة</button></div>${seg}${body}${citySel()}</section></div>`;
 }
 function todayBlocks(){
   const L=blocks(today().getDay());if(!L.length)return'';
@@ -751,6 +754,7 @@ function prayerTimes(date,ix){
   const o={};for(const k in h)o[k]=Math.round(h[k]*60);
   return o;
 }
+function citySel(){return `<p class="hint" style="display:flex;gap:8px;align-items:center;margin-top:8px">أوقات الصلاة حسب مدينة <select id="pcity" style="width:auto;min-height:34px;padding:2px 8px;font-size:15px;border-radius:10px">${CITIES.map((c,i)=>`<option value="${i}"${i===cityIx?' selected':''}>${c[0]}</option>`).join('')}</select></p>`}
 function prayerCard(){
   const t=today(),P=prayerTimes(t,cityIx),nowM=t.getHours()*60+t.getMinutes();
   const next=PNAMES.filter(([k])=>k!=='sunrise').find(([k])=>P[k]>nowM);
