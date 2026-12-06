@@ -174,7 +174,8 @@ nav.tabs a{transition:color .15s}
 .calit:hover .hint,.open:hover .nm{color:var(--green)}
 /* Mac / wide screens: use the space */
 @media (min-width:900px){
-  .wkpage{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:28px;align-items:start}
+  .wkpage{display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr) minmax(0,190px);gap:24px;align-items:start}
+  .wkpray{position:sticky;top:12px}
   .wkpage>aside{position:sticky;top:12px;max-height:calc(100vh - 90px);overflow:auto;padding-inline-end:4px}
   .wrap{max-width:1060px}
   .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,380px);gap:32px;align-items:start}
@@ -216,6 +217,15 @@ nav.tabs a{transition:color .15s}
 nav.tabs a{font-size:14px;padding:16px 2px}
 .wkside{margin-top:8px}
 @media (max-width:899px){.wkpage{display:flex;flex-direction:column}.wkpage>section{order:-1}.wkside{margin-top:22px;border-top:1px solid var(--line);padding-top:6px}}
+.pray{background:var(--surf);border-radius:16px;padding:12px 14px;margin-top:22px}
+.pray .ph{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.pray select{width:auto;min-height:36px;padding:2px 8px;font-size:15px;border-radius:10px}
+.pray ul{list-style:none;margin:8px 0 0;padding:0}
+.pray li{display:flex;justify-content:space-between;padding:7px 8px;border-radius:10px;font-size:16px}
+.pray li.pst{color:var(--mute)}
+.pray li.nx{background:var(--btn);color:#fff;font-weight:600}
+.wk .pl{position:absolute;inset-inline:0;border-top:1px dashed var(--acc);opacity:.8;pointer-events:none}
+@media (max-width:899px){.wkpray{order:-2}.wkpray .pray{margin-top:12px}.pray ul{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}}
 </style>
 
 </head><body>
@@ -614,7 +624,8 @@ function viewWeek(){
         const top=Math.max(0,(toMin(b.start)-WK0*60)/60*HH),h=Math.max(16,(toMin(b.end)-toMin(b.start))/60*HH-1);
         return `<button class="blk${b.task?' tk':''}${b.done?' dn':''}" ${b.task?'data-wkt':'data-wkb'}="${esc(id)}" style="top:${top}px;height:${h}px;width:calc(${100/n}% - 2px);inset-inline-start:calc(${lane*100/n}% + 1px);background:${WKC[b.color||0]}">${b.task?'✓ ':''}${blkTxt(b)}</button>`}).join('');
       const nl=d===t.getDay()&&nowM>=WK0*60&&nowM<WK1*60?`<div class="now" style="top:${(nowM-WK0*60)/60*HH}px"></div>`:'';
-      return `<div class="col${d===t.getDay()?' tod':''}" data-wkc="${d}" style="height:${H}px;--hh:${HH}px">${bl}${nl}</div>`}).join('');
+      const pl=(()=>{const P=prayerTimes(parse(wkDate(d)),cityIx);return ['fajr','dhuhr','asr','maghrib','isha'].map(k=>P[k]>=WK0*60&&P[k]<WK1*60?`<div class="pl" style="top:${(P[k]-WK0*60)/60*HH}px"></div>`:'').join('')})();
+      return `<div class="col${d===t.getDay()?' tod':''}" data-wkc="${d}" style="height:${H}px;--hh:${HH}px">${pl}${bl}${nl}</div>`}).join('');
     const strip=DAYS.map((_,d)=>{const n=wkTasks(d,false).filter(([,i])=>!i.done).length;return `<button class="un" data-wkd="${d}">${n?'• '+N(n)+(n===1?' مهمة':' مهام'):''}</button>`}).join('');
     body=`<div class="wk"><div></div>${heads}<div></div>${strip}<div class="ax" style="height:${H}px">${ax}</div>${cols}</div>
       <p class="hint">اضغط على أي مكان فاضي لتضيف، وعلى الخانة الملوّنة لتعدّلها.</p>`;
@@ -624,7 +635,7 @@ function viewWeek(){
     body=`<div class="wk" style="grid-template-columns:repeat(7,minmax(0,1fr))">${heads}</div>
     <div class="dayl">${L.length?L.map(([id,b])=>`<button class="blkrow" ${b.task?'data-wkt':'data-wkb'}="${esc(id)}"><span class="bar" style="background:${b.task?'var(--green)':WKC[b.color||0]}"></span><span class="nm" style="${b.done?'text-decoration:line-through;opacity:.6':''}">${b.task?'✓ ':''}${esc(b.title)}<span class="tm">${fmtTime(b.start)} إلى ${fmtTime(b.end)}${b.task?' · مهمة':''}</span></span></button>`).join(''):'<p class="empty">ما فيه شي في هذا اليوم</p>'}${un.length?`<h2 style="font-size:17px;margin:18px 0 4px">مهام بدون وقت</h2>`+un.map(([id,i])=>`<button class="blkrow" data-wkt="${esc(id)}"><span class="bar" style="background:var(--mute)"></span><span class="nm" style="${i.done?'text-decoration:line-through;opacity:.6':''}">${esc(i.title)}<span class="tm">اضغط وحدّد لها وقت</span></span></button>`).join(''):''}</div>`;
   }
-  return `<div class="wkpage"><aside class="wkside">${todayPanel()}</aside><section><div class="wk-top"><h2>جدول الأسبوع</h2><button class="btn" data-wkn="1" style="min-height:44px;padding:8px 16px">+ إضافة</button></div>${seg}${body}</section></div>`;
+  return `<div class="wkpage"><aside class="wkside">${todayPanel()}</aside><section><div class="wk-top"><h2>جدول الأسبوع</h2><button class="btn" data-wkn="1" style="min-height:44px;padding:8px 16px">+ إضافة</button></div>${seg}${body}</section><aside class="wkpray">${prayerCard()}</aside></div>`;
 }
 function todayBlocks(){
   const L=blocks(today().getDay());if(!L.length)return'';
@@ -716,6 +727,37 @@ function addBook(){
   api.items.set(uid(),{kind:'book',title:v,status:bookNow?'now':'next',order:nextOrder()});
   bookNow=false;
 }
+
+/* ---------- prayer times: computed in the page (Umm al-Qura style: Fajr 18.5°, Isha 90 min after Maghrib) ---------- */
+const CITIES=[['الرياض',24.7136,46.6753],['مكة',21.3891,39.8579],['المدينة',24.4686,39.6142],['جدة',21.4858,39.1925],['الدمام',26.4207,50.0888],['بريدة',26.326,43.975],['أبها',18.2164,42.5053],['تبوك',28.3838,36.555]];
+const PNAMES=[['fajr','الفجر'],['sunrise','الشروق'],['dhuhr','الظهر'],['asr','العصر'],['maghrib','المغرب'],['isha','العشاء']];
+let cityIx=Math.max(0,Math.min(CITIES.length-1,parseInt(lsGet('city')||'0',10)||0));
+function prayerTimes(date,ix){
+  const [,lat,lon]=CITIES[ix],R=Math.PI/180,tz=3;
+  const jd=Date.UTC(date.getFullYear(),date.getMonth(),date.getDate(),12)/864e5+2440587.5,D=jd-2451545;
+  const fix=(x,a)=>x-a*Math.floor(x/a);
+  const g=fix(357.529+0.98560028*D,360),q=fix(280.459+0.98564736*D,360);
+  const L=fix(q+1.915*Math.sin(g*R)+0.02*Math.sin(2*g*R),360),e=23.439-3.6e-7*D;
+  const RA=fix(Math.atan2(Math.cos(e*R)*Math.sin(L*R),Math.cos(L*R))/R,360)/15;
+  const decl=Math.asin(Math.sin(e*R)*Math.sin(L*R))/R,eqt=q/15-RA;
+  const noon=12+tz-lon/15-eqt;
+  const T=a=>Math.acos((-Math.sin(a*R)-Math.sin(decl*R)*Math.sin(lat*R))/(Math.cos(decl*R)*Math.cos(lat*R)))/R/15;
+  const asrAlt=Math.atan(1/(1+Math.tan(Math.abs(lat-decl)*R)))/R;
+  const tAsr=Math.acos((Math.sin(asrAlt*R)-Math.sin(decl*R)*Math.sin(lat*R))/(Math.cos(decl*R)*Math.cos(lat*R)))/R/15;
+  const mag=noon+T(0.833);
+  const h={fajr:noon-T(18.5),sunrise:noon-T(0.833),dhuhr:noon+0.017,asr:noon+tAsr,maghrib:mag,isha:mag+1.5};
+  const o={};for(const k in h)o[k]=Math.round(h[k]*60);
+  return o;
+}
+function prayerCard(){
+  const t=today(),P=prayerTimes(t,cityIx),nowM=t.getHours()*60+t.getMinutes();
+  const next=PNAMES.filter(([k])=>k!=='sunrise').find(([k])=>P[k]>nowM);
+  const left=next?P[next[0]]-nowM:0;
+  return `<div class="pray"><div class="ph"><b>أوقات الصلاة</b><select id="pcity" aria-label="المدينة">${CITIES.map((c,i)=>`<option value="${i}"${i===cityIx?' selected':''}>${c[0]}</option>`).join('')}</select></div>
+   <ul>${PNAMES.map(([k,n])=>`<li class="${next&&next[0]===k?'nx':''}${P[k]<nowM?' pst':''}"><span>${n}</span><b>${fmtTime(fromMin(P[k]))}</b></li>`).join('')}</ul>
+   <p class="hint" style="margin:6px 0 0">${next?`باقي على ${next[1]}: ${left>=60?N(Math.floor(left/60))+' ساعة و':''}${N(left%60)} دقيقة`:'انتهت صلوات اليوم'}</p></div>`;
+}
+document.addEventListener('change',e=>{if(e.target.id==='pcity'){cityIx=+e.target.value;lsSet('city',String(cityIx));render()}});
 
 function render(){
   if(!api)return;
