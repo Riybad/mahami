@@ -174,6 +174,8 @@ nav.tabs a{transition:color .15s}
 .calit:hover .hint,.open:hover .nm{color:var(--green)}
 /* Mac / wide screens: use the space */
 @media (min-width:900px){
+  .wkpage{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:28px;align-items:start}
+  .wkpage>aside{position:sticky;top:12px;max-height:calc(100vh - 90px);overflow:auto;padding-inline-end:4px}
   .wrap{max-width:1060px}
   .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,380px);gap:32px;align-items:start}
   .cols>aside{position:sticky;top:16px}
@@ -212,6 +214,8 @@ nav.tabs a{transition:color .15s}
 .chkline{display:flex;gap:10px;align-items:center;margin-top:16px;font-size:16px}
 .chkline input{width:24px;height:24px;min-height:0;flex:none}
 nav.tabs a{font-size:14px;padding:16px 2px}
+.wkside{margin-top:8px}
+@media (max-width:899px){.wkpage{display:flex;flex-direction:column}.wkpage>section{order:-1}.wkside{margin-top:22px;border-top:1px solid var(--line);padding-top:6px}}
 </style>
 
 </head><body>
@@ -223,12 +227,10 @@ nav.tabs a{font-size:14px;padding:16px 2px}
 <main class="wrap" id="view"></main>
 
 
-<nav class="tabs"><div class="wrap" style="grid-template-columns:repeat(6,minmax(0,1fr))">
-  <a href="#today" data-t="today">اليوم</a>
+<nav class="tabs"><div class="wrap" style="grid-template-columns:repeat(4,minmax(0,1fr))">
   <a href="#week" data-t="week">جدولي</a>
   <a href="#tasks" data-t="tasks">المهام</a>
   <a href="#cal" data-t="cal">التقويم</a>
-  <a href="#habits" data-t="habits">العادات</a>
   <a href="#me" data-t="me">من أنا</a>
 </div></nav>
 
@@ -256,7 +258,7 @@ const hij=(d,o)=>{try{return d.toLocaleDateString('ar-SA-u-ca-islamic-umalqura-n
 const hijDay=d=>{try{return new Intl.DateTimeFormat('en-u-ca-islamic-umalqura',{day:'numeric'}).format(d)}catch(e){return''}};
 
 const S={items:{},logs:{},notes:{},reviews:{}};
-let api=null,mode='',tab='today',calMode=lsGet('calMode')||'month',calMonth=null,calSel=null;
+let api=null,mode='',tab='week',calMode=lsGet('calMode')||'month',calMonth=null,calSel=null;
 
 /* ---------- sync between devices: a private GitHub gist ---------- */
 const CK='mahami-cloud';
@@ -398,7 +400,7 @@ function renderHead(){
   $('#hello').textContent=d.getHours()<12?'صباح الخير':'مساء الخير';
   $('#date').textContent=DAYS[d.getDay()]+'، '+greg(d,{day:'numeric',month:'long'})+' · '+hij(d,{day:'numeric',month:'long'});
   const w=activeHabits().find(([,i])=>i.mother),box=$('#wird');
-  box.hidden=tab!=='today'||!w;
+  box.hidden=tab!=='week'||!w;
   if(box.hidden)return;
   const[id,it]=w,on=isDone(id,tk()),s=streak(id,it),fill=s%7||(s>0?7:0);
   box.innerHTML=`<div class="wtop"><div class="t"><div class="wtitle">${esc(it.title)}</div><div class="wslot">${esc(it.slot||'')}${it.time?' · '+fmtTime(it.time):''}</div></div>
@@ -439,7 +441,7 @@ function summary(habits,tasks){
    ${inbox?`<a href="#tasks" class="hint" style="display:block;color:var(--green)">في صندوق الالتقاط ${N(inbox)} ${inbox===1?'شيء ينتظر':'أشياء تنتظر'} التصنيف ›</a>`:''}</div>`;
 }
 let qImp=false,qQuick=false;
-function viewToday(){
+function todayPanel(){
   const d=today(),k=tk();
   const habits=activeHabits().filter(([,i])=>!i.mother&&sched(i,d));
   const tasks=sorted(i=>i.kind==='task'&&(!i.done||i.doneAt===k)&&(!i.date||i.date<=k)).sort(byImp);
@@ -450,13 +452,11 @@ function viewToday(){
   const sunday=weekStart(d),rev=S.reviews[sunday];
   const reviewCard=(d.getDay()>=4&&!rev)?`<button class="card" data-review="1" style="display:block;width:100%;text-align:start;border:0;cursor:pointer"><b>مراجعة الأسبوع</b><span class="hint">سؤالان، دقيقة واحدة ›</span></button>`:'';
   const setup='';
-  return `<div class="cols rev"><aside>${summary(habits,tasks)}</aside><section>
-  ${todayBlocks()}
-  <h2 class="sum">قائمة اليوم <span>${total?`${N(done)} من ${N(total)}`:''}</span></h2>
+  return `<h2 class="sum" style="margin-top:4px">مهام اليوم <span>${total?`${N(done)} من ${N(total)}`:''}</span></h2>
   ${total?`<ul class="list">${now}</ul>${lat?`<p class="later">بعد ساعة</p><ul class="list">${lat}</ul>`:''}`:'<p class="empty">القائمة فاضية. أضف أول مهمة تحت.</p>'}
   <div class="add"><input id="qtask" placeholder="أضف مهمة لليوم" autocomplete="off" enterkeyhint="done"><button class="btn" id="qadd">أضف</button></div>
   <div class="togs"><span class="chip${qImp?' sel':''}" id="tImp">مهمة</span><span class="chip${qQuick?' sel':''}" id="tQuick">عاجلة</span></div>
-  ${reviewCard}${setup}</section></div>`;
+  ${reviewCard}${setup}`;
 }
 
 /* ---------- tasks ---------- */
@@ -621,7 +621,7 @@ function viewWeek(){
     body=`<div class="wk" style="grid-template-columns:repeat(7,minmax(0,1fr))">${heads}</div>
     <div class="dayl">${L.length?L.map(([id,b])=>`<button class="blkrow" ${b.task?'data-wkt':'data-wkb'}="${esc(id)}"><span class="bar" style="background:${b.task?'var(--green)':WKC[b.color||0]}"></span><span class="nm" style="${b.done?'text-decoration:line-through;opacity:.6':''}">${b.task?'✓ ':''}${esc(b.title)}<span class="tm">${fmtTime(b.start)} إلى ${fmtTime(b.end)}${b.task?' · مهمة':''}</span></span></button>`).join(''):'<p class="empty">ما فيه شي في هذا اليوم</p>'}${un.length?`<h2 style="font-size:17px;margin:18px 0 4px">مهام بدون وقت</h2>`+un.map(([id,i])=>`<button class="blkrow" data-wkt="${esc(id)}"><span class="bar" style="background:var(--mute)"></span><span class="nm" style="${i.done?'text-decoration:line-through;opacity:.6':''}">${esc(i.title)}<span class="tm">اضغط وحدّد لها وقت</span></span></button>`).join(''):''}</div>`;
   }
-  return `<div class="wk-top"><h2>جدول الأسبوع</h2><button class="btn" data-wkn="1" style="min-height:44px;padding:8px 16px">+ إضافة</button></div>${seg}${body}`;
+  return `<div class="wkpage"><aside class="wkside">${todayPanel()}</aside><section><div class="wk-top"><h2>جدول الأسبوع</h2><button class="btn" data-wkn="1" style="min-height:44px;padding:8px 16px">+ إضافة</button></div>${seg}${body}</section></div>`;
 }
 function todayBlocks(){
   const L=blocks(today().getDay());if(!L.length)return'';
@@ -687,7 +687,7 @@ function render(){
   if(pendingDone&&Object.keys(S.items).length)applySync();
   renderHead();
   const a=document.activeElement,f=a&&/^q/.test(a.id||'')?{id:a.id,v:a.value}:null;
-  $('#view').innerHTML=(syncMsg&&tab==='today'?`<p class="card ok" style="margin-top:16px">${esc(syncMsg)}</p>`:'')+({today:viewToday,tasks:viewTasks,cal:viewCal,habits:viewHabits,me:viewMe,week:viewWeek,iphone:viewIphone}[tab]||viewToday)()+`<p class="status" id="status">${mode==='local'?(cloud()&&cloud().gist?'متزامن بين أجهزتك':'محفوظ في هذا المتصفح فقط'):''}</p>`;
+  $('#view').innerHTML=(syncMsg&&tab==='week'?`<p class="card ok" style="margin-top:16px">${esc(syncMsg)}</p>`:'')+({week:viewWeek,tasks:viewTasks,cal:viewCal,habits:viewHabits,me:viewMe,iphone:viewIphone}[tab]||viewToday)()+`<p class="status" id="status">${mode==='local'?(cloud()&&cloud().gist?'متزامن بين أجهزتك':'محفوظ في هذا المتصفح فقط'):''}</p>`;
   document.querySelectorAll('nav a').forEach(x=>x.classList.toggle('cur',x.dataset.t===tab));
   if(f){const el=document.getElementById(f.id);if(el){el.value=f.v;el.focus()}}
 }
@@ -896,7 +896,7 @@ function applySync(){
   pendingDone=left.length?left:null;
 }
 const route=()=>{let h=location.hash.slice(1);
-  if(h.startsWith('done-')){pendingDone=[...new Set((h.match(/m-(i[a-z0-9]+)/g)||[]).map(x=>x.slice(2)))];syncMsg='جارٍ المزامنة…';setTimeout(()=>{if(pendingDone){pendingDone=null;if(syncMsg==='جارٍ المزامنة…')syncMsg='كل المنجز في التذكيرات منجز هنا أصلًا.';render()}},12000);h='today';try{history.replaceState(null,'','#today')}catch(e){}}tab=['today','tasks','cal','habits','me','iphone','week'].includes(h)?h:'today';closeSheet();render();window.scrollTo(0,0)};
+  if(h.startsWith('done-')){pendingDone=[...new Set((h.match(/m-(i[a-z0-9]+)/g)||[]).map(x=>x.slice(2)))];syncMsg='جارٍ المزامنة…';setTimeout(()=>{if(pendingDone){pendingDone=null;if(syncMsg==='جارٍ المزامنة…')syncMsg='كل المنجز في التذكيرات منجز هنا أصلًا.';render()}},12000);h='week';try{history.replaceState(null,'','#week')}catch(e){}}tab=['tasks','cal','me','iphone','week'].includes(h)?h:'week';closeSheet();render();window.scrollTo(0,0)};
 window.addEventListener('hashchange',route);
 let lastDay=tk();setInterval(()=>{if(tk()!==lastDay){lastDay=tk();render()}},60000);
 
