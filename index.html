@@ -444,8 +444,9 @@ let qImp=false,qQuick=false;
 function todayPanel(){
   const d=today(),k=tk();
   const habits=activeHabits().filter(([,i])=>!i.mother&&sched(i,d));
-  const tasks=sorted(i=>i.kind==='task'&&(!i.done||i.doneAt===k)&&(!i.date||i.date<=k)).sort(byImp);
-  const done=habits.filter(([id])=>isDone(id,k)).length+tasks.filter(([,i])=>i.done).length,total=habits.length+tasks.length;
+  const tasks=sorted(i=>i.kind==='task'&&!i.done&&(!i.date||i.date<=k)).sort(byImp);
+  const doneT=sorted(i=>i.kind==='task'&&i.done&&i.doneAt===k);
+  const done=habits.filter(([id])=>isDone(id,k)).length+doneT.length,total=habits.length+tasks.length+doneT.length;
   const hr=([id,it])=>row(id,it,{habit:1,done:isDone(id,k),sub:habitSub(it)});
   const now=habits.filter(([id])=>!isLater(id)).map(hr).join('')+tasks.map(([id,it])=>row(id,it,{done:it.done,sub:taskSub(it)})).join('');
   const lat=habits.filter(([id])=>isLater(id)).map(hr).join('');
@@ -456,6 +457,7 @@ function todayPanel(){
   ${total?`<ul class="list">${now}</ul>${lat?`<p class="later">بعد ساعة</p><ul class="list">${lat}</ul>`:''}`:'<p class="empty">القائمة فاضية. أضف أول مهمة تحت.</p>'}
   <div class="add"><input id="qtask" placeholder="أضف مهمة لليوم" autocomplete="off" enterkeyhint="done"><button class="btn" id="qadd">أضف</button></div>
   <div class="togs"><span class="chip${qImp?' sel':''}" id="tImp">مهمة</span><span class="chip${qQuick?' sel':''}" id="tQuick">عاجلة</span></div>
+  ${doneT.length?`<details><summary>أنجزتها اليوم (${N(doneT.length)})</summary><ul class="list">${doneT.map(([id,it])=>row(id,it,{done:true,sub:''})).join('')}</ul></details>`:''}
   ${reviewCard}${setup}`;
 }
 
@@ -484,7 +486,7 @@ function viewTasks(){
 }
 
 /* ---------- calendar ---------- */
-const dayItems=k=>{const d=parse(k);return{tasks:tasksOn(k).filter(([,i])=>!i.done||i.doneAt),habits:activeHabits().filter(([,i])=>sched(i,d))}};
+const dayItems=k=>{const d=parse(k);return{tasks:tasksOn(k).filter(([,i])=>!i.done),habits:activeHabits().filter(([,i])=>sched(i,d))}};
 function dayBlock(k){
   const d=parse(k),{tasks,habits}=dayItems(k);
   return `<div class="wday"><div class="dl"><b>${DAYS[d.getDay()]}${k===tk()?' (اليوم)':''}</b><span>${greg(d,{day:'numeric',month:'long'})} · ${hij(d,{day:'numeric',month:'long'})}</span></div>
@@ -596,7 +598,7 @@ function lanes(L){
   flush();return out;
 }
 const wkDate=d=>key(addDays(parse(weekStart(today())),d));
-const wkTasks=(d,timed)=>sorted(i=>i.kind==='task'&&i.date===wkDate(d)&&(timed?!!i.time:!i.time));
+const wkTasks=(d,timed)=>sorted(i=>i.kind==='task'&&!i.done&&i.date===wkDate(d)&&(timed?!!i.time:!i.time));
 const taskBlk=([id,it])=>[id,{title:it.title,start:it.time,end:fromMin(Math.min(toMin(it.time)+(it.dur||30),WK1*60-1)),task:true,done:!!it.done}];
 function blkTxt(b){return esc(b.title)}
 function viewWeek(){
