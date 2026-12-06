@@ -230,10 +230,11 @@ input[type=time],input[type=date],input[type=datetime-local]{direction:ltr;text-
 input[type=time]::-webkit-datetime-edit,input[type=date]::-webkit-datetime-edit,input[type=datetime-local]::-webkit-datetime-edit{direction:ltr}
 .wk .ax .pm{position:absolute;inset-inline-end:0;width:35px;border-top:2px solid var(--ink);font-style:normal}
 .wk .ax .pm em{display:block;font-style:normal;font-size:9.5px;line-height:1.15;text-align:center;color:var(--ink);margin-top:1px}
-@media (max-width:899px){.wk .blk.v{writing-mode:vertical-rl;text-orientation:mixed;overflow-wrap:normal;padding:4px 1px;line-height:1.1}}
+@media (max-width:899px){.wk .blk{font-size:9.5px;line-height:1.2;padding:2px 1px;overflow-wrap:normal;word-break:keep-all;hyphens:none}}
 .meico{width:48px;height:48px;border-radius:50%;border:1.5px solid color-mix(in srgb,var(--bandink) 55%,transparent);color:var(--bandink);display:grid;place-items:center;flex:none;text-decoration:none}
 .meico.cur{background:var(--bandink);color:var(--band)}
 .seg.vt3{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media (max-width:899px){.wird{padding:12px!important;margin-top:10px!important}.beads{margin-top:10px!important}.bead{max-width:30px!important}header.band{padding-bottom:12px!important}}
 </style>
 
 </head><body>
@@ -595,9 +596,9 @@ function viewIphone(){
 
 
 /* ---------- weekly schedule: Sunday to Saturday, 4:00 to midnight ---------- */
-const WK0=4,WK1=24,HH=30;
+const WK0=4,WK1=24,PHONE=matchMedia('(max-width:899px)').matches,HH=PHONE?24:30;
 const WKC=['#0d5c48','#2f6fb0','#8a4fb0','#b5651d','#b83b5e','#5d6d67'];
-let wkMode=lsGet('wkMode')||'week',wkDay=new Date().getDay();
+let wkMode=lsGet('wkMode')||(PHONE?'day':'week'),wkDay=new Date().getDay();
 const toMin=t=>{const[h,m]=String(t||'0:0').split(':').map(Number);return h*60+(m||0)};
 const fromMin=m=>pad(Math.floor(m/60))+':'+pad(m%60);
 const blocks=day=>sorted(i=>i.kind==='block'&&i.day===day).sort((a,b)=>toMin(a[1].start)-toMin(b[1].start));
@@ -640,7 +641,7 @@ function viewWeek(){
     body=`<div class="wk" style="grid-template-columns:repeat(7,minmax(0,1fr))">${heads}</div>
     <div class="dayl">${L.length?L.map(([id,b])=>`<button class="blkrow" ${b.task?'data-wkt':'data-wkb'}="${esc(id)}"><span class="bar" style="background:${b.task?'var(--green)':WKC[b.color||0]}"></span><span class="nm" style="${b.done?'text-decoration:line-through;opacity:.6':''}">${b.task?'✓ ':''}${esc(b.title)}<span class="tm">${fmtTime(b.start)} إلى ${fmtTime(b.end)}${b.task?' · مهمة':''}</span></span></button>`).join(''):'<p class="empty">ما فيه شي في هذا اليوم</p>'}${un.length?`<h2 style="font-size:17px;margin:18px 0 4px">مهام بدون وقت</h2>`+un.map(([id,i])=>`<button class="blkrow" data-wkt="${esc(id)}"><span class="bar" style="background:var(--mute)"></span><span class="nm" style="${i.done?'text-decoration:line-through;opacity:.6':''}">${esc(i.title)}<span class="tm">اضغط وحدّد لها وقت</span></span></button>`).join(''):''}</div>`;
   }
-  return `<div class="wkpage"><aside class="wkside">${todayPanel()}</aside><section><div class="wk-top"><h2>${wkMode==='month'?'التقويم':'جدول الأسبوع'}</h2>${wkMode==='month'?'':'<button class="btn" data-wkn="1" style="min-height:44px;padding:8px 16px">+ إضافة</button>'}</div>${seg}${body}${wkMode==='month'?'':citySel()}</section></div>`;
+  return `<div class="wkpage"><aside class="wkside">${todayPanel()}</aside><section><div class="wk-top"><h2>${wkMode==='month'?'التقويم':wkMode==='day'?DAYS[wkDay]+(wkDay===today().getDay()?' (اليوم)':''):'جدول الأسبوع'}</h2>${wkMode==='month'?'':'<button class="btn" data-wkn="1" style="min-height:44px;padding:8px 16px">+ إضافة</button>'}</div>${seg}${body}${wkMode==='month'?'':citySel()}</section></div>`;
 }
 function todayBlocks(){
   const L=blocks(today().getDay());if(!L.length)return'';
