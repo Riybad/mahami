@@ -622,7 +622,7 @@ function viewWeek(){
   let body;
   if(wkMode==='week'){
     const PT=prayerTimes(t,cityIx);
-    const ax=Array.from({length:WK1-WK0+1},(_,k)=>`<span style="top:${k*HH}px;inset-inline-start:0;inset-inline-end:auto;width:14px">${N(((WK0+k)%24)||24)}</span>`).join('')+['fajr','dhuhr','asr','maghrib','isha'].map(k=>{const nm=PNAMES.find(p=>p[0]===k)[1];return PT[k]>=WK0*60&&PT[k]<WK1*60?`<i class="pm" style="top:${(PT[k]-WK0*60)/60*HH}px"><em>${nm}<br>${fmtTime(fromMin(PT[k])).replace(/ [صم]$/,'')}</em></i>`:''}).join('');
+    const ax=Array.from({length:WK1-WK0+1},(_,k)=>`<span style="top:${k*HH}px;inset-inline-start:0;inset-inline-end:auto;width:14px">${N(((WK0+k)%12)||12)}</span>`).join('')+['fajr','dhuhr','asr','maghrib','isha'].map(k=>{const nm=PNAMES.find(p=>p[0]===k)[1];return PT[k]>=WK0*60&&PT[k]<WK1*60?`<i class="pm" style="top:${(PT[k]-WK0*60)/60*HH}px"><em>${nm}<br>${fmtTime(fromMin(PT[k])).replace(/ [صم]$/,'')}</em></i>`:''}).join('');
     const nowM=t.getHours()*60+t.getMinutes();
     const cols=DAYS.map((_,d)=>{
       const bl=lanes([...blocks(d),...wkTasks(d,true).map(taskBlk)].sort((a,b)=>toMin(a[1].start)-toMin(b[1].start))).map(({id,b,lane,n})=>{
