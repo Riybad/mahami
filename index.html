@@ -553,6 +553,7 @@ function viewMe(){
    <li>انسخ المفتاح (يبدأ بـ ghp_) والصقه هنا واضغط «اربط». على الجهاز الثاني الصق نفس المفتاح، فاحفظه في الملاحظات.</li></ol>
    <input id="cl-tok" placeholder="ghp_..." autocomplete="off" dir="ltr"><button class="btn wide" id="cl-link" style="margin-top:8px">اربط</button>
    ${cloudMsg?`<p class="hint" id="cloudst">${esc(cloudMsg)}</p>`:''}`}
+  ${booksHtml()}
   <h2>نسخة احتياطية</h2><p class="hint">بياناتك محفوظة في هذا المتصفح، وتتزامن إذا ربطت المزامنة فوق. نزّل نسخة من وقت لآخر، واسترجعها لو غيّرت الجهاز أو المتصفح.</p>
   <button class="btn sec wide" id="bk-exp">نزّل نسخة احتياطية</button>
   <label class="btn sec wide" for="bk-imp" style="cursor:pointer">استرجع من ملف</label><input type="file" id="bk-imp" accept="application/json,.json" hidden>
@@ -681,6 +682,38 @@ document.addEventListener('click',e=>{
   const c=t.closest('[data-wkc]');
   if(c){const y=e.clientY-c.getBoundingClientRect().top;const m=Math.floor((y/HH*60+WK0*60)/30)*30;openBlock(null,+c.dataset.wkc,Math.max(WK0*60,Math.min(m,WK1*60-60)))}
 });
+
+/* ---------- books: reading now / to read / finished (inside the «من أنا» page) ---------- */
+const books=st=>sorted(i=>i.kind==='book'&&(i.status||'next')===st);
+function booksHtml(){
+  const row=(id,b,btn)=>`<li class="row"><span class="nm" style="flex:1;padding:12px 0">${esc(b.title)}</span>${btn}<button class="ghost" data-bkdel="${esc(id)}" aria-label="حذف">×</button></li>`;
+  const mv=(id,st,t,cls)=>`<button class="btn ${cls||'sec'}" style="min-height:40px;padding:6px 14px;font-size:15px" data-bkmv="${esc(id)}" data-st="${st}">${t}</button>`;
+  const now=books('now'),next=books('next'),done=books('done');
+  return `<h2>كتبي</h2>
+  <h3 style="font-size:17px;margin:10px 0 0">أقرأها الحين</h3>
+  <ul class="list">${now.map(([id,b])=>row(id,b,mv(id,'done','أنهيته','')) ).join('')||'<li class="empty" style="padding:10px">ما فيه كتاب الحين</li>'}</ul>
+  <h3 style="font-size:17px;margin:14px 0 0">أبي أقرأها</h3>
+  <ul class="list">${next.map(([id,b])=>row(id,b,mv(id,'now','ابدأه'))).join('')||'<li class="empty" style="padding:10px">القائمة فاضية</li>'}</ul>
+  <div class="add"><input id="qbook" placeholder="اسم كتاب" autocomplete="off" enterkeyhint="done"><button class="btn" id="qbookadd">أضف</button></div>
+  <div class="togs"><span class="chip${bookNow?' sel':''}" id="bkNow">أقرأه الحين</span></div>
+  ${done.length?`<details><summary>أنهيتها (${N(done.length)})</summary><ul class="list">${done.map(([id,b])=>row(id,b,mv(id,'now','رجّعه'))).join('')}</ul></details>`:''}`;
+}
+let bookNow=false;
+document.addEventListener('click',e=>{
+  if(!api||e.target.closest('#sheetroot'))return;
+  const t=e.target;
+  const mv=t.closest('[data-bkmv]'),dl=t.closest('[data-bkdel]');
+  if(mv){const id=mv.dataset.bkmv;if(S.items[id])api.items.set(id,{...S.items[id],status:mv.dataset.st});return}
+  if(dl){api.items.del(dl.dataset.bkdel);return}
+  if(t.id==='bkNow'){bookNow=!bookNow;t.classList.toggle('sel',bookNow);return}
+  if(t.id==='qbookadd')addBook();
+});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='qbook'){e.preventDefault();addBook()}});
+function addBook(){
+  const el=document.getElementById('qbook'),v=el&&el.value.trim();if(!v)return;
+  api.items.set(uid(),{kind:'book',title:v,status:bookNow?'now':'next',order:nextOrder()});
+  bookNow=false;
+}
 
 function render(){
   if(!api)return;
