@@ -359,7 +359,7 @@ const BEFORE=[[0,'عند الموعد'],[5,'قبل ٥ دقائق'],[10,'قبل �
 const beforeSel=(id,v)=>`<select id="${id}">${BEFORE.map(([m,l])=>`<option value="${m}"${+v===m?' selected':''}>${l}</option>`).join('')}</select>`;
 const alertAt=(when,before)=>{if(!when)return'';const d=new Date(when);if(isNaN(d))return'';d.setMinutes(d.getMinutes()-(+before||0));return key(d)+'T'+pad(d.getHours())+':'+pad(d.getMinutes())};
 const PAGE=location.href.split('#')[0];
-const SHORTCUT='تذكير مهامي';
+const SHORTCUT='تذكير مهامي';const SYNC='مزامنة المنجز';
 function iosDate(w){
   if(!w)return'';const d=new Date(w);if(isNaN(d))return'';
   const M=['January','February','March','April','May','June','July','August','September','October','November','December'];
@@ -470,6 +470,7 @@ function todayPanel(){
   return `<h2 class="sum" style="margin-top:4px">مهام اليوم <span>${total?`${N(done)} من ${N(total)}`:''}</span></h2>
   ${total?`<ul class="list">${now}</ul>${lat?`<p class="later">بعد ساعة</p><ul class="list">${lat}</ul>`:''}`:'<p class="empty">القائمة فاضية. أضف أول مهمة تحت.</p>'}
   <div class="add"><input id="qtask" placeholder="أضف مهمة لليوم" autocomplete="off" enterkeyhint="done"><button class="btn" id="qadd">أضف</button></div>
+  <a class="btn sec wide" style="margin-top:14px" href="shortcuts://run-shortcut?name=${encodeURIComponent(SYNC)}">حدّث المنجز من التذكيرات</a>
   <div class="togs"><span class="chip${qImp?' sel':''}" id="tImp">مهمة</span><span class="chip${qQuick?' sel':''}" id="tQuick">عاجلة</span></div>
   ${doneT.length?`<details><summary>أنجزتها اليوم (${N(doneT.length)})</summary><ul class="list">${doneT.map(([id,it])=>row(id,it,{done:true,sub:''})).join('')}</ul></details>`:''}
   ${reviewCard}${setup}`;
