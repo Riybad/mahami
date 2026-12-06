@@ -230,6 +230,7 @@ input[type=time],input[type=date],input[type=datetime-local]{direction:ltr;text-
 input[type=time]::-webkit-datetime-edit,input[type=date]::-webkit-datetime-edit,input[type=datetime-local]::-webkit-datetime-edit{direction:ltr}
 .wk .ax .pm{position:absolute;inset-inline-end:0;width:35px;border-top:2px solid var(--ink);font-style:normal}
 .wk .ax .pm em{display:block;font-style:normal;font-size:9.5px;line-height:1.15;text-align:center;color:var(--ink);margin-top:1px}
+@media (max-width:899px){.wk .blk.v{writing-mode:vertical-rl;text-orientation:mixed;overflow-wrap:normal;padding:4px 1px;line-height:1.1}}
 </style>
 
 </head><body>
@@ -628,7 +629,7 @@ function viewWeek(){
     const cols=DAYS.map((_,d)=>{
       const bl=lanes([...blocks(d),...wkTasks(d,true).map(taskBlk)].sort((a,b)=>toMin(a[1].start)-toMin(b[1].start))).map(({id,b,lane,n})=>{
         const top=Math.max(0,(toMin(b.start)-WK0*60)/60*HH),h=Math.max(16,(toMin(b.end)-toMin(b.start))/60*HH-1);
-        return `<button class="blk${b.task?' tk':''}${b.done?' dn':''}" ${b.task?'data-wkt':'data-wkb'}="${esc(id)}" style="top:${top}px;height:${h}px;width:calc(${100/n}% - 2px);inset-inline-start:calc(${lane*100/n}% + 1px);background:${WKC[b.color||0]}">${b.task?'✓ ':''}${blkTxt(b)}</button>`}).join('');
+        return `<button class="blk${b.task?' tk':''}${b.done?' dn':''}${h>=60?' v':''}" ${b.task?'data-wkt':'data-wkb'}="${esc(id)}" style="top:${top}px;height:${h}px;width:calc(${100/n}% - 2px);inset-inline-start:calc(${lane*100/n}% + 1px);background:${WKC[b.color||0]}">${b.task?'✓ ':''}${blkTxt(b)}</button>`}).join('');
       const nl=d===t.getDay()&&nowM>=WK0*60&&nowM<WK1*60?`<div class="now" style="top:${(nowM-WK0*60)/60*HH}px"></div>`:'';
       const pl=(()=>{const P=prayerTimes(parse(wkDate(d)),cityIx);return ['fajr','dhuhr','asr','maghrib','isha'].map(k=>P[k]>=WK0*60&&P[k]<WK1*60?`<div class="pl" style="top:${(P[k]-WK0*60)/60*HH}px"></div>`:'').join('')})();
       return `<div class="col${d===t.getDay()?' tod':''}" data-wkc="${d}" style="height:${H}px;--hh:${HH}px">${pl}${bl}${nl}</div>`}).join('');
