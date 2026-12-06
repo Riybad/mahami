@@ -231,22 +231,23 @@ input[type=time]::-webkit-datetime-edit,input[type=date]::-webkit-datetime-edit,
 .wk .ax .pm{position:absolute;inset-inline-end:0;width:35px;border-top:2px solid var(--ink);font-style:normal}
 .wk .ax .pm em{display:block;font-style:normal;font-size:9.5px;line-height:1.15;text-align:center;color:var(--ink);margin-top:1px}
 @media (max-width:899px){.wk .blk.v{writing-mode:vertical-rl;text-orientation:mixed;overflow-wrap:normal;padding:4px 1px;line-height:1.1}}
+.meico{width:48px;height:48px;border-radius:50%;border:1.5px solid color-mix(in srgb,var(--bandink) 55%,transparent);color:var(--bandink);display:grid;place-items:center;flex:none;text-decoration:none}
+.meico.cur{background:var(--bandink);color:var(--band)}
+.seg.vt3{grid-template-columns:repeat(3,minmax(0,1fr))}
 </style>
 
 </head><body>
 <header class="band"><div class="wrap">
-  <div class="hrow"><div><h1 id="hello">يومك</h1><div class="date" id="date"></div></div><div class="hbtns"><button class="fab" id="fab" aria-label="التقاط سريع">+</button></div></div>
+  <div class="hrow"><div><h1 id="hello">يومك</h1><div class="date" id="date"></div></div><div class="hbtns"><a class="meico" id="meico" href="#me" aria-label="من أنا: ملاحظاتي وكتبي والنسخ الاحتياطية"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg></a><button class="fab" id="fab" aria-label="التقاط سريع">+</button></div></div>
   <div class="wird" id="wird" hidden></div>
 </div></header>
 
 <main class="wrap" id="view"></main>
 
 
-<nav class="tabs"><div class="wrap" style="grid-template-columns:repeat(4,minmax(0,1fr))">
+<nav class="tabs"><div class="wrap" style="grid-template-columns:repeat(2,minmax(0,1fr))">
   <a href="#week" data-t="week">جدولي</a>
   <a href="#tasks" data-t="tasks">المهام</a>
-  <a href="#cal" data-t="cal">التقويم</a>
-  <a href="#me" data-t="me">من أنا</a>
 </div></nav>
 
 <div id="sheetroot"></div>
@@ -518,13 +519,8 @@ function topList(from,to,label){
   const L=sorted(i=>i.kind==='task'&&!i.done&&i.imp&&i.date&&i.date>=from&&i.date<=to).sort((a,b)=>a[1].date<b[1].date?-1:1);
   return `<div class="summ"><h3>أهم أعمال ${label}</h3><ul>${L.length?L.map(([,i])=>`<li><span class="qd q${quad(i)||1}"></span>${esc(i.title)} <span class="hint">· ${DAYS[parse(i.date).getDay()]} ${greg(parse(i.date),{day:'numeric',month:'short'})}</span></li>`).join(''):'<li class="no">لا شيء مهم بتاريخ بعد. ضع تاريخًا للمهام المهمة لتظهر هنا.</li>'}</ul></div>`;
 }
-function viewCal(){
+function calMonthBody(){
   const t=today();
-  const seg=`<div class="seg vt"><button data-cm="week" class="${calMode==='week'?'sel':''}">الأسبوع</button><button data-cm="month" class="${calMode==='month'?'sel':''}">الشهر</button></div>`;
-  if(calMode==='week'){
-    const ks=Array.from({length:7},(_,i)=>key(addDays(t,i)));
-    return `<h2>التقويم</h2>${seg}${ks.map(dayBlock).join('')}${apptList()}${topList(ks[0],ks[6],'الأسبوع')}`;
-  }
   const m=calMonth||new Date(t.getFullYear(),t.getMonth(),1);
   const first=new Date(m.getFullYear(),m.getMonth(),1),last=new Date(m.getFullYear(),m.getMonth()+1,0);
   const cells=[];for(let i=0;i<first.getDay();i++)cells.push('<button class="out" tabindex="-1"></button>');
@@ -533,7 +529,7 @@ function viewCal(){
     cells.push(`<button data-day="${k}" class="${k===tk()?'tod':''}${k===calSel?' sel':''}"><span class="g">${N(day)}</span><span class="h">${N(hijDay(d))}</span><span class="dots">${ts.slice(0,3).map(([,i])=>`<i class="${i.appt?'ap':i.imp?'imp':''}"></i>`).join('')}</span></button>`);
   }
   const hspan=hij(first,{month:'long'})+(hij(first,{month:'long'})!==hij(last,{month:'long'})?' – '+hij(last,{month:'long',year:'numeric'}):' '+hij(last,{year:'numeric'}));
-  return `<h2>التقويم</h2>${seg}<div class="cols"><section>
+  return `<div class="cols"><section>
   <div class="mhead"><button class="ghost" data-mm="-1" aria-label="الشهر السابق">›</button><div class="sub"><b>${greg(first,{month:'long',year:'numeric'})}</b>${esc(hspan)}</div><button class="ghost" data-mm="1" aria-label="الشهر التالي">‹</button></div>
   <div class="cal">${['أحد','إثنين','ثلاثاء','أربعاء','خميس','جمعة','سبت'].map(x=>`<div class="dh">${x}</div>`).join('')}${cells.join('')}</div></section><aside>
   ${(()=>{const sel=calSel||(tk().slice(0,7)===key(first).slice(0,7)?tk():null);return sel&&sel.slice(0,7)===key(first).slice(0,7)?dayBlock(sel):'<p class="hint">اضغط على أي يوم لتشوفه وتضيف موعد.</p>'})()}
@@ -620,10 +616,11 @@ const taskBlk=([id,it])=>[id,{title:it.title,start:it.time,end:fromMin(Math.min(
 function blkTxt(b){return esc(b.title)}
 function viewWeek(){
   const t=today(),H=(WK1-WK0)*HH;
-  const seg=`<div class="seg vt"><button data-wm="week" class="${wkMode==='week'?'sel':''}">الأسبوع كله</button><button data-wm="day" class="${wkMode==='day'?'sel':''}">يوم واحد</button></div>`;
+  const seg=`<div class="seg vt3"><button data-wm="week" class="${wkMode==='week'?'sel':''}">أسبوع</button><button data-wm="day" class="${wkMode==='day'?'sel':''}">يوم</button><button data-wm="month" class="${wkMode==='month'?'sel':''}">شهر</button></div>`;
   const heads=DAYS.map((n,i)=>`<div class="dh${i===(wkMode==='day'?wkDay:t.getDay())?' tod':''}" data-wkd="${i}">${n.replace('ال','')}</div>`).join('');
   let body;
-  if(wkMode==='week'){
+  if(wkMode==='month'){body=calMonthBody()}
+  else if(wkMode==='week'){
     const PT=prayerTimes(t,cityIx);
     const ax=Array.from({length:WK1-WK0+1},(_,k)=>`<span style="top:${k*HH}px;inset-inline-start:0;inset-inline-end:auto;width:14px">${N(((WK0+k)%12)||12)}</span>`).join('')+['fajr','dhuhr','asr','maghrib','isha'].map(k=>{const nm=PNAMES.find(p=>p[0]===k)[1];return PT[k]>=WK0*60&&PT[k]<WK1*60?`<i class="pm" style="top:${(PT[k]-WK0*60)/60*HH}px"><em>${nm}<br>${fmtTime(fromMin(PT[k])).replace(/ [صم]$/,'')}</em></i>`:''}).join('');
     const nowM=t.getHours()*60+t.getMinutes();
@@ -643,7 +640,7 @@ function viewWeek(){
     body=`<div class="wk" style="grid-template-columns:repeat(7,minmax(0,1fr))">${heads}</div>
     <div class="dayl">${L.length?L.map(([id,b])=>`<button class="blkrow" ${b.task?'data-wkt':'data-wkb'}="${esc(id)}"><span class="bar" style="background:${b.task?'var(--green)':WKC[b.color||0]}"></span><span class="nm" style="${b.done?'text-decoration:line-through;opacity:.6':''}">${b.task?'✓ ':''}${esc(b.title)}<span class="tm">${fmtTime(b.start)} إلى ${fmtTime(b.end)}${b.task?' · مهمة':''}</span></span></button>`).join(''):'<p class="empty">ما فيه شي في هذا اليوم</p>'}${un.length?`<h2 style="font-size:17px;margin:18px 0 4px">مهام بدون وقت</h2>`+un.map(([id,i])=>`<button class="blkrow" data-wkt="${esc(id)}"><span class="bar" style="background:var(--mute)"></span><span class="nm" style="${i.done?'text-decoration:line-through;opacity:.6':''}">${esc(i.title)}<span class="tm">اضغط وحدّد لها وقت</span></span></button>`).join(''):''}</div>`;
   }
-  return `<div class="wkpage"><aside class="wkside">${todayPanel()}</aside><section><div class="wk-top"><h2>جدول الأسبوع</h2><button class="btn" data-wkn="1" style="min-height:44px;padding:8px 16px">+ إضافة</button></div>${seg}${body}${citySel()}</section></div>`;
+  return `<div class="wkpage"><aside class="wkside">${todayPanel()}</aside><section><div class="wk-top"><h2>${wkMode==='month'?'التقويم':'جدول الأسبوع'}</h2>${wkMode==='month'?'':'<button class="btn" data-wkn="1" style="min-height:44px;padding:8px 16px">+ إضافة</button>'}</div>${seg}${body}${wkMode==='month'?'':citySel()}</section></div>`;
 }
 function todayBlocks(){
   const L=blocks(today().getDay());if(!L.length)return'';
@@ -773,7 +770,8 @@ function render(){
   if(pendingDone&&Object.keys(S.items).length)applySync();
   renderHead();
   const a=document.activeElement,f=a&&/^q/.test(a.id||'')?{id:a.id,v:a.value}:null;
-  $('#view').innerHTML=(syncMsg&&tab==='week'?`<p class="card ok" style="margin-top:16px">${esc(syncMsg)}</p>`:'')+({week:viewWeek,tasks:viewTasks,cal:viewCal,habits:viewHabits,me:viewMe,iphone:viewIphone}[tab]||viewToday)()+`<p class="status" id="status">${mode==='local'?(cloud()&&cloud().gist?'متزامن بين أجهزتك':'محفوظ في هذا المتصفح فقط'):''}</p>`;
+  $('#view').innerHTML=(syncMsg&&tab==='week'?`<p class="card ok" style="margin-top:16px">${esc(syncMsg)}</p>`:'')+({week:viewWeek,tasks:viewTasks,habits:viewHabits,me:viewMe,iphone:viewIphone}[tab]||viewToday)()+`<p class="status" id="status">${mode==='local'?(cloud()&&cloud().gist?'متزامن بين أجهزتك':'محفوظ في هذا المتصفح فقط'):''}</p>`;
+  {const m=document.getElementById('meico');if(m)m.classList.toggle('cur',tab==='me')}
   document.querySelectorAll('nav a').forEach(x=>x.classList.toggle('cur',x.dataset.t===tab));
   if(f){const el=document.getElementById(f.id);if(el){el.value=f.v;el.focus()}}
 }
@@ -1009,7 +1007,7 @@ function applySync(){
 let firstRoute=true;
 const route=()=>{let h=location.hash.slice(1);
   if(firstRoute){firstRoute=false;if(!h.startsWith('done-')){h='week';try{history.replaceState(null,'','#week')}catch(e){}}}
-  if(h.startsWith('done-')){pendingDone=[...new Set((h.match(/m-(i[a-z0-9]+)/g)||[]).map(x=>x.slice(2)))];syncMsg='جارٍ المزامنة…';setTimeout(()=>{if(pendingDone){pendingDone=null;if(syncMsg==='جارٍ المزامنة…')syncMsg='كل المنجز في التذكيرات منجز هنا أصلًا.';render()}},12000);h='week';try{history.replaceState(null,'','#week')}catch(e){}}tab=['tasks','cal','me','iphone','week'].includes(h)?h:'week';closeSheet();render();window.scrollTo(0,0)};
+  if(h.startsWith('done-')){pendingDone=[...new Set((h.match(/m-(i[a-z0-9]+)/g)||[]).map(x=>x.slice(2)))];syncMsg='جارٍ المزامنة…';setTimeout(()=>{if(pendingDone){pendingDone=null;if(syncMsg==='جارٍ المزامنة…')syncMsg='كل المنجز في التذكيرات منجز هنا أصلًا.';render()}},12000);h='week';try{history.replaceState(null,'','#week')}catch(e){}}tab=['tasks','me','iphone','week'].includes(h)?h:'week';closeSheet();render();window.scrollTo(0,0)};
 window.addEventListener('hashchange',route);
 let lastDay=tk();setInterval(()=>{if(tk()!==lastDay){lastDay=tk();render()}},60000);
 
