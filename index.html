@@ -17,6 +17,9 @@
 .wk .col.tod{background-color:color-mix(in srgb,var(--acc) 12%,var(--bg))}
 .wk .blk{position:absolute;border-radius:6px;padding:2px 3px;font-size:10.5px;line-height:1.25;overflow:hidden;color:#fff;cursor:pointer;border:0;text-align:center;overflow-wrap:anywhere;font-family:inherit}
 .wk .now{position:absolute;inset-inline:0;height:2px;background:#d6452d;z-index:2;pointer-events:none}
+.wk .blk.tk{background:var(--bg)!important;color:var(--ink);border:2px solid var(--green);padding:1px 2px}
+.wk .blk.tk.dn{opacity:.5;text-decoration:line-through}
+.wk .un{font-size:11px;text-align:center;color:var(--mute);padding:2px 0;border:0;background:none;cursor:pointer;min-height:24px}
 .wk-c0{background:#0d5c48}.wk-c1{background:#2f6fb0}.wk-c2{background:#8a4fb0}.wk-c3{background:#b5651d}.wk-c4{background:#b83b5e}.wk-c5{background:#5d6d67}
 .dayl{margin-top:8px}
 .dayl .blkrow{display:flex;gap:12px;align-items:center;min-height:56px;border-bottom:1px solid var(--line);padding:8px 0;width:100%;background:none;border-left:0;border-right:0;border-top:0;text-align:start;cursor:pointer}
@@ -591,6 +594,9 @@ function lanes(L){
     group.push({id,b,lane});end=Math.max(end,en)});
   flush();return out;
 }
+const wkDate=d=>key(addDays(parse(weekStart(today())),d));
+const wkTasks=(d,timed)=>sorted(i=>i.kind==='task'&&i.date===wkDate(d)&&(timed?!!i.time:!i.time));
+const taskBlk=([id,it])=>[id,{title:it.title,start:it.time,end:fromMin(Math.min(toMin(it.time)+(it.dur||30),WK1*60-1)),task:true,done:!!it.done}];
 function blkTxt(b){return esc(b.title)}
 function viewWeek(){
   const t=today(),H=(WK1-WK0)*HH;
@@ -601,17 +607,19 @@ function viewWeek(){
     const ax=Array.from({length:WK1-WK0+1},(_,k)=>`<span style="top:${k*HH}px">${N(((WK0+k)%24)||24)}</span>`).join('');
     const nowM=t.getHours()*60+t.getMinutes();
     const cols=DAYS.map((_,d)=>{
-      const bl=lanes(blocks(d)).map(({id,b,lane,n})=>{
+      const bl=lanes([...blocks(d),...wkTasks(d,true).map(taskBlk)].sort((a,b)=>toMin(a[1].start)-toMin(b[1].start))).map(({id,b,lane,n})=>{
         const top=Math.max(0,(toMin(b.start)-WK0*60)/60*HH),h=Math.max(16,(toMin(b.end)-toMin(b.start))/60*HH-1);
-        return `<button class="blk" data-wkb="${esc(id)}" style="top:${top}px;height:${h}px;width:calc(${100/n}% - 2px);inset-inline-start:calc(${lane*100/n}% + 1px);background:${WKC[b.color||0]}">${blkTxt(b)}</button>`}).join('');
+        return `<button class="blk${b.task?' tk':''}${b.done?' dn':''}" ${b.task?'data-wkt':'data-wkb'}="${esc(id)}" style="top:${top}px;height:${h}px;width:calc(${100/n}% - 2px);inset-inline-start:calc(${lane*100/n}% + 1px);background:${WKC[b.color||0]}">${b.task?'✓ ':''}${blkTxt(b)}</button>`}).join('');
       const nl=d===t.getDay()&&nowM>=WK0*60&&nowM<WK1*60?`<div class="now" style="top:${(nowM-WK0*60)/60*HH}px"></div>`:'';
       return `<div class="col${d===t.getDay()?' tod':''}" data-wkc="${d}" style="height:${H}px;--hh:${HH}px">${bl}${nl}</div>`}).join('');
-    body=`<div class="wk"><div></div>${heads}<div class="ax" style="height:${H}px">${ax}</div>${cols}</div>
+    const strip=DAYS.map((_,d)=>{const n=wkTasks(d,false).filter(([,i])=>!i.done).length;return `<button class="un" data-wkd="${d}">${n?'• '+N(n)+(n===1?' مهمة':' مهام'):''}</button>`}).join('');
+    body=`<div class="wk"><div></div>${heads}<div></div>${strip}<div class="ax" style="height:${H}px">${ax}</div>${cols}</div>
       <p class="hint">اضغط على أي مكان فاضي لتضيف، وعلى الخانة الملوّنة لتعدّلها.</p>`;
   }else{
-    const L=blocks(wkDay);
+    const L=[...blocks(wkDay),...wkTasks(wkDay,true).map(taskBlk)].sort((a,b)=>toMin(a[1].start)-toMin(b[1].start));
+    const un=wkTasks(wkDay,false);
     body=`<div class="wk" style="grid-template-columns:repeat(7,minmax(0,1fr))">${heads}</div>
-    <div class="dayl">${L.length?L.map(([id,b])=>`<button class="blkrow" data-wkb="${esc(id)}"><span class="bar" style="background:${WKC[b.color||0]}"></span><span class="nm">${esc(b.title)}<span class="tm">${fmtTime(b.start)} إلى ${fmtTime(b.end)}</span></span></button>`).join(''):'<p class="empty">ما فيه شي في هذا اليوم</p>'}</div>`;
+    <div class="dayl">${L.length?L.map(([id,b])=>`<button class="blkrow" ${b.task?'data-wkt':'data-wkb'}="${esc(id)}"><span class="bar" style="background:${b.task?'var(--green)':WKC[b.color||0]}"></span><span class="nm" style="${b.done?'text-decoration:line-through;opacity:.6':''}">${b.task?'✓ ':''}${esc(b.title)}<span class="tm">${fmtTime(b.start)} إلى ${fmtTime(b.end)}${b.task?' · مهمة':''}</span></span></button>`).join(''):'<p class="empty">ما فيه شي في هذا اليوم</p>'}${un.length?`<h2 style="font-size:17px;margin:18px 0 4px">مهام بدون وقت</h2>`+un.map(([id,i])=>`<button class="blkrow" data-wkt="${esc(id)}"><span class="bar" style="background:var(--mute)"></span><span class="nm" style="${i.done?'text-decoration:line-through;opacity:.6':''}">${esc(i.title)}<span class="tm">اضغط وحدّد لها وقت</span></span></button>`).join(''):''}</div>`;
   }
   return `<div class="wk-top"><h2>جدول الأسبوع</h2><button class="btn" data-wkn="1" style="min-height:44px;padding:8px 16px">+ إضافة</button></div>${seg}${body}`;
 }
@@ -619,13 +627,24 @@ function todayBlocks(){
   const L=blocks(today().getDay());if(!L.length)return'';
   return `<div class="todayblk"><h2 class="sum">جدول اليوم <a href="#week" style="font-size:15px;color:var(--green);text-decoration:none">كل الأسبوع ›</a></h2>${L.map(([id,b])=>`<button class="blkrow" data-wkb="${esc(id)}" style="display:flex;gap:12px;align-items:center;width:100%;background:none;border:0;border-bottom:1px solid var(--line);text-align:start;cursor:pointer;padding:6px 0"><span class="bar" style="width:6px;align-self:stretch;border-radius:4px;background:${WKC[b.color||0]}"></span><span class="nm">${esc(b.title)}<span class="sub">${fmtTime(b.start)} إلى ${fmtTime(b.end)}</span></span></button>`).join('')}</div>`;
 }
+function openPlace(id){
+  const it=S.items[id];if(!it)return;
+  const dflt=it.date&&it.date>=tk()?it.date:tk();
+  root.innerHTML=shell(`<form id="pf"><h2>ضعها في جدولي</h2><p class="hint">${esc(it.title)}</p>
+   <div class="two"><div><label for="p-d">اليوم</label><input id="p-d" type="date" required value="${esc(dflt)}"></div><div><label for="p-t">الوقت</label><input id="p-t" type="time" required value="${esc(it.time||'09:00')}"></div></div>
+   <label for="p-l">كم تاخذ؟</label><select id="p-l">${[[15,'١٥ دقيقة'],[30,'نص ساعة'],[60,'ساعة'],[90,'ساعة ونص'],[120,'ساعتين'],[180,'٣ ساعات']].map(([m,l])=>`<option value="${m}"${(it.dur||30)===m?' selected':''}>${l}</option>`).join('')}</select>
+   <div class="acts"><button class="btn" type="submit">حفظ</button><button class="btn sec" type="button" id="p-x">إلغاء</button></div></form>`);
+  root.onclick=e=>{if(e.target.id==='sbg'||e.target.id==='p-x')closeSheet()};
+  root.onsubmit=e=>{e.preventDefault();api.items.set(id,{...S.items[id],date:$('#p-d').value,time:$('#p-t').value,dur:+$('#p-l').value});closeSheet()};
+}
 function openBlock(id,day,start){
   const src=id?S.items[id]:{kind:'block',title:'',day,start:fromMin(start),end:fromMin(Math.min(start+60,WK1*60-1)),color:0};
-  if(!src)return;const it=clone(src);let days=id?[it.day]:[day],confirmDel=false;
-  const keep=()=>{const g=i=>document.getElementById(i);if(g('b-title'))it.title=g('b-title').value;if(g('b-s'))it.start=g('b-s').value;if(g('b-e'))it.end=g('b-e').value};
+  if(!src)return;const it=clone(src);let days=id?[it.day]:[day],confirmDel=false,pick='';
+  const keep=()=>{const g=i=>document.getElementById(i);if(g('b-title'))it.title=g('b-title').value;if(g('b-s'))it.start=g('b-s').value;if(g('b-e'))it.end=g('b-e').value;if(g('b-task'))pick=g('b-task').value};
   const draw=()=>{root.innerHTML=shell(`<form id="bf"><h2>${id?'تعديل':'خانة جديدة'}</h2>
-   <label for="b-title">وش تسوي؟</label><input id="b-title" required value="${esc(it.title)}" placeholder="مثلاً: الورد، دوام، قراءة">
+   <label for="b-title">وش تسوي؟</label><input id="b-title" value="${esc(it.title)}" placeholder="مثلاً: الورد، دوام، قراءة">
    <div class="two"><div><label for="b-s">من</label><input id="b-s" type="time" required value="${esc(it.start)}"></div><div><label for="b-e">إلى</label><input id="b-e" type="time" required value="${esc(it.end)}"></div></div>
+   ${!id&&sorted(i=>i.kind==='task'&&!i.done&&!i.time).length?`<label for="b-task">أو ضع مهمة موجودة في هذا الوقت</label><select id="b-task"><option value="">لا، خانة جديدة</option>${sorted(i=>i.kind==='task'&&!i.done&&!i.time).map(([k,t])=>`<option value="${esc(k)}"${pick===k?' selected':''}>${esc(t.title)}</option>`).join('')}</select>`:''}
    <label>${id?'اليوم':'الأيام (تقدر تختار أكثر من يوم)'}</label><div class="dayp">${DAYS.map((n,i)=>`<span class="chip${days.includes(i)?' sel':''}" data-bd="${i}">${n}</span>`).join('')}</div>
    <label>اللون</label><div class="cdots">${WKC.map((c,i)=>`<button type="button" data-bc="${i}" class="${(it.color||0)===i?'sel':''}" style="background:${c}" aria-label="لون ${i+1}"></button>`).join('')}</div>
    <p class="hint" id="b-msg"></p>
@@ -637,7 +656,10 @@ function openBlock(id,day,start){
     if(t.dataset.bd!=null){keep();const n=+t.dataset.bd;days=id?[n]:(days.includes(n)?days.filter(x=>x!==n):[...days,n]);draw();return}
     if(t.dataset.bc!=null){keep();it.color=+t.dataset.bc;draw();return}
     if(t.id==='b-del'){if(!confirmDel){keep();confirmDel=true;draw();return}api.items.del(id);closeSheet()}};
-  root.onsubmit=e=>{e.preventDefault();keep();const title=(it.title||'').trim();if(!title)return;
+  root.onsubmit=e=>{e.preventDefault();keep();
+    if(pick&&S.items[pick]){if(toMin(it.end)<=toMin(it.start)){$('#b-msg').textContent='وقت النهاية لازم يكون بعد البداية.';return}
+      api.items.set(pick,{...S.items[pick],date:wkDate(days[0]),time:it.start,dur:toMin(it.end)-toMin(it.start)});closeSheet();return}
+    const title=(it.title||'').trim();if(!title)return;
     if(toMin(it.end)<=toMin(it.start)){$('#b-msg').textContent='وقت النهاية لازم يكون بعد البداية.';return}
     if(!days.length){$('#b-msg').textContent='اختر يومًا واحدًا على الأقل.';return}
     const base={kind:'block',title,start:it.start,end:it.end,color:it.color||0};
@@ -648,8 +670,9 @@ function openBlock(id,day,start){
 }
 document.addEventListener('click',e=>{
   if(!api||e.target.closest('#sheetroot'))return;
-  const t=e.target,b=t.closest('[data-wkb]');
+  const t=e.target,b=t.closest('[data-wkb]'),tk2=t.closest('[data-wkt]');
   if(b){openBlock(b.dataset.wkb);return}
+  if(tk2){openActions(tk2.dataset.wkt);return}
   if(tab!=='week')return;
   if(t.closest('[data-wm]')){wkMode=t.closest('[data-wm]').dataset.wm;lsSet('wkMode',wkMode);render();return}
   if(t.closest('[data-wkn]')){openBlock(null,wkMode==='day'?wkDay:today().getDay(),8*60);return}
@@ -688,13 +711,14 @@ function openActions(id){
   const it=S.items[id];if(!it)return;
   const habit=it.kind==='habit';
   root.innerHTML=shell(`<h2>${esc(it.title)}</h2><p class="hint">${esc(habit?habitSub(it):it.appt?'موعد':(QUADS[quad(it)]||['بلا تقسيم'])[0])}</p>
-   <button class="btn wide" data-a="timer">ابدأ ١٠ دقائق</button>
+   ${it.kind==='task'?`<button class="btn wide" data-a="done">${it.done?'ألغِ الإنجاز':'تمت'}</button><button class="btn sec wide" data-a="place">ضعها في جدولي</button>`:''}
+   <button class="btn${it.kind==='task'?' sec':''} wide" data-a="timer">ابدأ ١٠ دقائق</button>
    <button class="btn sec wide" data-a="remind">أرسل إلى تنبيهات الآيفون</button>
    ${habit&&!it.mother?`<button class="btn sec wide" data-a="later">${isLater(id)?'أعدها لوقتها':'أجّلها ساعة'}</button>`:''}
    <button class="btn sec wide" data-a="edit">تعديل</button>
    <button class="btn sec wide" data-a="x">إغلاق</button>`);
   root.onclick=e=>{if(e.target.id==='sbg'){closeSheet();return}const t=e.target.closest('[data-a]');if(!t)return;
-    const a=t.dataset.a;if(a==='x')closeSheet();else if(a==='later'){toggleLater(id);closeSheet()}else if(a==='edit')openSheet(id);else if(a==='remind')openRemind(id);else if(a==='timer'){closeSheet();startTimer(id)}};
+    const a=t.dataset.a;if(a==='x')closeSheet();else if(a==='later'){toggleLater(id);closeSheet()}else if(a==='edit')openSheet(id);else if(a==='remind')openRemind(id);else if(a==='done'){toggleTask(id);closeSheet()}else if(a==='place')openPlace(id);else if(a==='timer'){closeSheet();startTimer(id)}};
 }
 
 function openRemind(id){
