@@ -112,6 +112,8 @@ nav.tabs a.cur{color:var(--green);box-shadow:inset 0 3px 0 var(--green)}
 .sheet{background:var(--bg);width:100%;max-width:640px;border-radius:22px 22px 0 0;padding:22px max(16px,env(safe-area-inset-left,0px)) calc(22px + env(safe-area-inset-bottom,0px));max-height:92vh;overflow:auto}
 .sheet h2{margin:0 0 6px}
 .sheet label{display:block;font-size:15px;color:var(--mute);margin:14px 0 6px}
+.rmrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:14px}
+.rmrow .btn{font-size:15px;padding:10px 8px;text-align:center;min-height:52px;display:flex;align-items:center;justify-content:center;line-height:1.3}
 .sheet .acts{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px}
 .sheet .acts .btn{flex:1}
 .dayp{display:flex;flex-wrap:wrap;gap:6px}
@@ -473,7 +475,7 @@ function todayPanel(){
   return `<h2 class="sum" style="margin-top:4px">مهام اليوم <span>${total?`${N(done)} من ${N(total)}`:''}</span></h2>
   ${total?`<ul class="list">${now}</ul>${lat?`<p class="later">بعد ساعة</p><ul class="list">${lat}</ul>`:''}`:'<p class="empty">القائمة فاضية. أضف أول مهمة تحت.</p>'}
   <div class="add"><input id="qtask" placeholder="أضف مهمة لليوم" autocomplete="off" enterkeyhint="done"><button class="btn" id="qadd">أضف</button></div>
-  <a class="btn sec wide" style="margin-top:14px" href="shortcuts://run-shortcut?name=${encodeURIComponent(SYNC)}">حدّث المنجز من التذكيرات</a>
+  <div class="rmrow"><button class="btn sec" id="rm-send">أرسل إلى تنبيهات الآيفون</button><a class="btn sec" href="shortcuts://run-shortcut?name=${encodeURIComponent(SYNC)}">حدّث المنجز من التذكيرات</a></div>
   <div class="togs"><span class="chip${qImp?' sel':''}" id="tImp">مهمة</span><span class="chip${qQuick?' sel':''}" id="tQuick">عاجلة</span></div>
   ${doneT.length?`<details><summary>أنجزتها اليوم (${N(doneT.length)})</summary><ul class="list">${doneT.map(([id,it])=>row(id,it,{done:true,sub:''})).join('')}</ul></details>`:''}
   ${reviewCard}${setup}`;
@@ -806,6 +808,13 @@ function openActions(id){
     const a=t.dataset.a;if(a==='x')closeSheet();else if(a==='later'){toggleLater(id);closeSheet()}else if(a==='edit')openSheet(id);else if(a==='remind')openRemind(id);else if(a==='done'){toggleTask(id);closeSheet()}else if(a==='place')openPlace(id);else if(a==='timer'){closeSheet();startTimer(id)}};
 }
 
+function openSendPick(){
+  const L=sorted(i=>i.kind==='task'&&!i.done);
+  root.innerHTML=shell(`<h2>أرسل إلى تنبيهات الآيفون</h2><p class="hint">اختر المهمة، وبعدها حدّد الموعد.</p>
+   ${L.length?`<ul class="list">${L.map(([id,it])=>`<li class="row"><button class="open" data-pick="${esc(id)}"><span class="t"><span class="nm">${esc(it.title)}</span><span class="sub">${it.sent?'أُرسلت قبل · ':''}${esc(taskSub(it)||'بدون موعد')}</span></span></button></li>`).join('')}</ul>`:'<p class="empty">ما عندك مهام مفتوحة.</p>'}
+   <button class="btn sec wide" id="pk-x" style="margin-top:12px">إغلاق</button>`);
+  root.onclick=e=>{const t=e.target;if(t.id==='sbg'||t.id==='pk-x'){closeSheet();return}const b=t.closest('[data-pick]');if(b)openRemind(b.dataset.pick)};
+}
 function openRemind(id){
   const it=S.items[id];let when=defaultWhen(it),before=it.before||0;
   const whenTxt=w=>{const a=alertAt(w,before);if(!a)return'';const d=new Date(a);return 'سيذكّرك '+DAYS[d.getDay()]+' '+greg(d,{day:'numeric',month:'long'})+' الساعة '+fmtTime(pad(d.getHours())+':'+pad(d.getMinutes()))};
@@ -912,7 +921,7 @@ function showTimer(){
 /* ---------- events ---------- */
 document.addEventListener('click',e=>{
   if(!api||e.target.closest('#sheetroot')||e.target.closest('#timerroot'))return;
-  const t=e.target.closest('[data-h],[data-tk],[data-open],[data-edit],[data-new],[data-act],[data-del],[data-dn],[data-cm],[data-mm],[data-day],[data-review],[data-apt],#qadd,#cl-link,#cl-now,#cl-off,#qidleadd,#qnoteadd,#iphok,#ics,#bulk,#bk-exp,#fab,#tImp,#tQuick');
+  const t=e.target.closest('[data-h],[data-tk],[data-open],[data-edit],[data-new],[data-act],[data-del],[data-dn],[data-cm],[data-mm],[data-day],[data-review],[data-apt],#qadd,#rm-send,#cl-link,#cl-now,#cl-off,#qidleadd,#qnoteadd,#iphok,#ics,#bulk,#bk-exp,#fab,#tImp,#tQuick');
   if(!t)return;
   const d=t.dataset;
   if(d.h)toggleHabit(d.h);
@@ -931,6 +940,7 @@ document.addEventListener('click',e=>{
   else if(t.id==='fab')openCapture();
   else if(t.id==='tImp'){qImp=!qImp;t.classList.toggle('sel',qImp)}
   else if(t.id==='tQuick'){qQuick=!qQuick;t.classList.toggle('sel',qQuick)}
+  else if(t.id==='rm-send')openSendPick();
   else if(t.id==='qadd')quick('qtask','task');
   else if(t.id==='cl-link')cloudLink($('#cl-tok').value);
   else if(t.id==='cl-now')cloudPull();
