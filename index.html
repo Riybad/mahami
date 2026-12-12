@@ -364,7 +364,7 @@ const BEFORE=[[0,'عند الموعد'],[5,'قبل ٥ دقائق'],[10,'قبل �
 const beforeSel=(id,v)=>`<select id="${id}">${BEFORE.map(([m,l])=>`<option value="${m}"${+v===m?' selected':''}>${l}</option>`).join('')}</select>`;
 const alertAt=(when,before)=>{if(!when)return'';const d=new Date(when);if(isNaN(d))return'';d.setMinutes(d.getMinutes()-(+before||0));return key(d)+'T'+pad(d.getHours())+':'+pad(d.getMinutes())};
 const PAGE=location.href.split('#')[0];
-const SHORTCUT='تذكير مهامي';const SYNC='مزامنة المنجز';
+const SHORTCUT='تذكير مهامي';const SYNC='مزامنة المنجز';const SENDALL='ارسال الكل';
 function iosDate(w){
   if(!w)return'';const d=new Date(w);if(isNaN(d))return'';
   const M=['January','February','March','April','May','June','July','August','September','October','November','December'];
@@ -808,12 +808,20 @@ function openActions(id){
     const a=t.dataset.a;if(a==='x')closeSheet();else if(a==='later'){toggleLater(id);closeSheet()}else if(a==='edit')openSheet(id);else if(a==='remind')openRemind(id);else if(a==='done'){toggleTask(id);closeSheet()}else if(a==='place')openPlace(id);else if(a==='timer'){closeSheet();startTimer(id)}};
 }
 
+function allUrl(L){
+  /* records separated by a line "###"; each record = title / YYYY-MM-DD HH:MM / m-id, same as the single shortcut */
+  const nine=()=>{const d=new Date();if(d.getHours()>=9)d.setDate(d.getDate()+1);return key(d)+'T09:00'};
+  const recs=L.map(([id,it])=>{const w=alertAt(it.date||it.time?defaultWhen(it):nine(),it.before||0);return String(it.title).replace(/\n/g,' ')+'\n'+(w||'').replace('T',' ')+'\n'+'m-'+id});
+  return 'shortcuts://run-shortcut?name='+encodeURIComponent(SENDALL)+'&input=text&text='+encodeURIComponent(recs.join('\n###\n'));
+}
 function openSendPick(){
   const L=sorted(i=>i.kind==='task'&&!i.done);
-  root.innerHTML=shell(`<h2>أرسل إلى تنبيهات الآيفون</h2><p class="hint">اختر المهمة، وبعدها حدّد الموعد.</p>
+  const fresh=L.filter(([,i])=>!i.sent);
+  root.innerHTML=shell(`<h2>أرسل إلى تنبيهات الآيفون</h2>${fresh.length?`<a class="btn wide" id="pk-all" href="${esc(allUrl(fresh))}">أرسل الكل (${N(fresh.length)})</a><p class="hint">يرسل كل مهمة ما أرسلتها قبل، بموعدها، واللي بدون موعد تنبّهك الساعة ٩ الصبح.</p>`:''}
+   <p class="hint">أو اختر مهمة وحدة وحدّد موعدها:</p>
    ${L.length?`<ul class="list">${L.map(([id,it])=>`<li class="row"><button class="open" data-pick="${esc(id)}"><span class="t"><span class="nm">${esc(it.title)}</span><span class="sub">${it.sent?'أُرسلت قبل · ':''}${esc(taskSub(it)||'بدون موعد')}</span></span></button></li>`).join('')}</ul>`:'<p class="empty">ما عندك مهام مفتوحة.</p>'}
    <button class="btn sec wide" id="pk-x" style="margin-top:12px">إغلاق</button>`);
-  root.onclick=e=>{const t=e.target;if(t.id==='sbg'||t.id==='pk-x'){closeSheet();return}const b=t.closest('[data-pick]');if(b)openRemind(b.dataset.pick)};
+  root.onclick=e=>{const t=e.target;if(t.id==='sbg'||t.id==='pk-x'){closeSheet();return}if(t.id==='pk-all'){fresh.forEach(([id])=>api.items.set(id,{...S.items[id],sent:true}));return}const b=t.closest('[data-pick]');if(b)openRemind(b.dataset.pick)};
 }
 function openRemind(id){
   const it=S.items[id];let when=defaultWhen(it),before=it.before||0;
